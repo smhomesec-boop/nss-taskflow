@@ -481,7 +481,7 @@
 
                     <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
                         <button type="button" onclick="closeModal('task-modal')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Đóng</button>
-                        <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm">Lưu Công việc</button>
+                        <button id="task-save-btn" type="submit" onclick="handleTaskSaveButtonClick(event)" class="px-5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm">Lưu Công việc</button>
                     </div>
                 </form>
 
@@ -623,6 +623,17 @@
         const isSafeImageSrc = u => { const s = asStr(u).trim(); return /^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]+$/i.test(s) || isSafeUrl(s); };
         const escapeHTML = s => asStr(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         const newId = p => p + (crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)));
+
+        function safeConfirm(message) {
+            try {
+                if (typeof window.confirm === 'function') {
+                    return Boolean(window.confirm(message));
+                }
+            } catch {
+                // Bỏ qua nếu môi trường chặn modal confirm
+            }
+            return true;
+        }
 
         function fmtSize(bytes) {
             const n = Number(bytes) || 0;
@@ -1282,7 +1293,7 @@
         async function uploadTaskPhotos(taskId, items) {
             const out = [];
             if (!Array.isArray(items) || !items.length) return out;
-            const btn = document.querySelector('#task-form button[type="submit"]');
+            const btn = document.getElementById('task-save-btn') || document.querySelector('#task-form button[type="submit"]');
 
             if (useAppsScript && hasAppsScript()) {
                 for (let i = 0; i < items.length; i++) {
@@ -2146,8 +2157,18 @@
             } catch (err) { console.error(err); showToast('Lỗi gửi ghi chú!', 'error'); }
         }
 
-        async function saveTask(e) {
+        function handleTaskSaveButtonClick(e) {
+            const form = document.getElementById('task-form');
+            if (!form) return;
+            if (typeof form.reportValidity === 'function' && !form.reportValidity()) {
+                return;
+            }
             e.preventDefault();
+            saveTask(e);
+        }
+
+        async function saveTask(e) {
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
             const id = document.getElementById('task-id').value;
             const title = document.getElementById('task-title').value.trim();
             const projectId = document.getElementById('task-project').value;
@@ -2178,7 +2199,7 @@
 
             const existing = id ? appData.tasks.find(t => t.id === id) : null;
             const taskId = id || ('task-' + Date.now());
-            const btn = e.target.querySelector('button[type="submit"]');
+            const btn = document.getElementById('task-save-btn') || (e && e.target && e.target.querySelector ? e.target.querySelector('button[type="submit"]') : null);
             const origText = btn ? btn.textContent : '';
             if (btn) btn.disabled = true;
 
@@ -2510,7 +2531,7 @@
             addPendingFiles, removePendingFile, removeExistingFile, quickUpload,
             triggerTaskPhotoInput, handleTaskStatusChange, addPendingTaskPhotos, removePendingTaskPhoto, removeExistingTaskPhoto,
             setTaskViewMode, filterTasksByProject, filterTasksByEmployee,
-            openTaskModal, saveTask, deleteTask, addTaskComment,
+            openTaskModal, handleTaskSaveButtonClick, saveTask, deleteTask, addTaskComment,
             updateProgressLabel, syncProgressWithStatus,
             handleDragStart, handleDragEnd, handleDragOver, handleDragLeave, handleDrop,
             openEmployeeModal, saveEmployee, deleteEmployee,
