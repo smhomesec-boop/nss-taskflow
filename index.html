@@ -77,12 +77,15 @@
     <!-- Container thông báo Toast -->
     <div id="toast-container" role="status" aria-live="polite" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
     <input type="file" id="quick-upload-input" multiple accept=".pdf,.dwg,.dxf,image/*" class="hidden" onchange="handleQuickUpload(this)">
+    <input type="file" id="brand-logo-input" accept="image/*" class="hidden" onchange="handleBrandLogoUpload(this)">
+
+    <!-- Overlay đăng nhập Google khi chạy chế độ đa người dùng -->
     <div id="login-overlay" role="dialog" aria-modal="true" aria-labelledby="login-title" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/70 p-4">
         <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl text-center space-y-4">
             <h2 id="login-title" class="font-bold text-lg text-slate-900">Đăng nhập TaskFlow VN</h2>
             <p id="login-msg" class="text-sm text-slate-500"></p>
-            <button onclick="googleSignIn()" class="w-full py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl">Đăng nhập bằng Google</button>
-            <button id="login-signout" onclick="doSignOut()" class="hidden w-full py-2 text-sm text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">Dùng tài khoản khác</button>
+            <button type="button" onclick="googleSignIn()" class="w-full py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl">Đăng nhập bằng Google</button>
+            <button type="button" id="login-signout" onclick="doSignOut()" class="hidden w-full py-2 text-sm text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">Dùng tài khoản khác</button>
             <a id="login-newtab" href="#" target="_blank" rel="noopener" class="block text-xs text-blue-600 hover:underline">Không đăng nhập được? Mở trong tab mới</a>
         </div>
     </div>
@@ -95,44 +98,58 @@
 
         <!-- Sidebar Điều Hướng -->
         <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-30 w-64 bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out">
-            <!-- Logo -->
-            <div class="h-16 flex items-center justify-between px-6 border-b border-slate-100">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
-                        <i data-lucide="layers" class="w-5 h-5"></i>
-                    </div>
-                    <div>
-                        <span class="font-bold text-lg tracking-tight text-slate-900">TaskFlow</span>
-                        <span class="text-xs font-semibold px-1.5 py-0.5 rounded bg-blue-50 text-blue-600 ml-1">VN</span>
+            <!-- Logo & Thương hiệu -->
+            <div class="h-16 flex items-center justify-between px-4 border-b border-slate-100">
+                <div class="flex items-center gap-2 min-w-0">
+                    <button type="button" onclick="triggerBrandLogoUpload()" title="Tải lên logo công ty (PNG, JPG, SVG, WEBP)" aria-label="Tải lên logo công ty" class="group relative w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20 overflow-hidden shrink-0 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <span id="brand-logo-default" class="flex items-center justify-center w-full h-full">
+                            <i data-lucide="layers" class="w-5 h-5"></i>
+                        </span>
+                        <img id="brand-logo-img" src="" alt="Logo hệ thống" class="hidden w-full h-full object-contain bg-white">
+                        <span class="absolute inset-0 bg-slate-900/60 text-white opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <i data-lucide="camera" class="w-4 h-4"></i>
+                        </span>
+                    </button>
+                    <div class="min-w-0">
+                        <div class="flex items-center">
+                            <span class="font-bold text-lg tracking-tight text-slate-900 truncate">TaskFlow</span>
+                            <span class="text-xs font-semibold px-1.5 py-0.5 rounded bg-blue-50 text-blue-600 ml-1 shrink-0">VN</span>
+                        </div>
+                        <button type="button" onclick="triggerBrandLogoUpload()" class="block text-[11px] font-medium text-blue-600 hover:underline leading-tight">Đổi logo</button>
                     </div>
                 </div>
-                <button onclick="toggleSidebar()" aria-label="Đóng menu" class="lg:hidden p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
+                <div class="flex items-center gap-0.5 shrink-0">
+                    <button type="button" id="brand-logo-reset" onclick="resetBrandLogo()" title="Khôi phục logo mặc định" aria-label="Khôi phục logo mặc định" class="hidden p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition-colors">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button type="button" onclick="toggleSidebar()" aria-label="Đóng menu" class="lg:hidden p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
             </div>
 
             <!-- Menu Chính -->
             <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
                 <p class="px-3 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Không gian làm việc</p>
                 
-                <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all bg-blue-50 text-blue-700">
+                <button type="button" onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all bg-blue-50 text-blue-700">
                     <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
                     <span>Tổng quan (Dashboard)</span>
                 </button>
                 
-                <button onclick="switchTab('projects')" id="nav-projects" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-all">
+                <button type="button" onclick="switchTab('projects')" id="nav-projects" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-all">
                     <i data-lucide="folder-kanban" class="w-4 h-4"></i>
                     <span>Quản lý Dự án</span>
                     <span id="badge-projects" class="ml-auto text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">0</span>
                 </button>
                 
-                <button onclick="switchTab('tasks')" id="nav-tasks" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-all">
+                <button type="button" onclick="switchTab('tasks')" id="nav-tasks" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-all">
                     <i data-lucide="check-square" class="w-4 h-4"></i>
                     <span>Công việc (Tasks)</span>
                     <span id="badge-tasks" class="ml-auto text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">0</span>
                 </button>
                 
-                <button onclick="switchTab('employees')" id="nav-employees" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-all">
+                <button type="button" onclick="switchTab('employees')" id="nav-employees" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-all">
                     <i data-lucide="users" class="w-4 h-4"></i>
                     <span>Đội ngũ Nhân viên</span>
                     <span id="badge-employees" class="ml-auto text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">0</span>
@@ -142,7 +159,7 @@
                 <div class="pt-6">
                     <div class="flex items-center justify-between px-3 mb-2">
                         <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Dự án đang chạy</p>
-                        <button onclick="openProjectModal()" title="Thêm dự án mới" class="text-slate-400 hover:text-blue-600 p-1 rounded-md hover:bg-blue-50 transition-colors">
+                        <button type="button" onclick="openProjectModal()" title="Thêm dự án mới" class="text-slate-400 hover:text-blue-600 p-1 rounded-md hover:bg-blue-50 transition-colors">
                             <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                         </button>
                     </div>
@@ -154,14 +171,14 @@
 
             <!-- Công cụ Dữ liệu dưới cùng Sidebar -->
             <div class="p-3 border-t border-slate-100 bg-slate-50/70 space-y-1.5">
-                <button id="signout-btn" onclick="doSignOut()" class="hidden w-full px-2.5 py-2 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 truncate"></button>
+                <button type="button" id="signout-btn" onclick="doSignOut()" class="hidden w-full px-2.5 py-2 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 truncate"></button>
                 <p class="px-2 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Dữ liệu & Báo cáo</p>
                 <div class="grid grid-cols-2 gap-1.5">
-                    <button onclick="exportCSV()" class="flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:border-slate-300 transition-all shadow-2xs" title="Xuất danh sách công việc ra Excel/CSV">
+                    <button type="button" onclick="exportCSV()" class="flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:border-slate-300 transition-all shadow-2xs" title="Xuất danh sách công việc ra Excel/CSV">
                         <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-600"></i>
                         <span>Xuất CSV</span>
                     </button>
-                    <button onclick="exportJSON()" class="flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:border-slate-300 transition-all shadow-2xs" title="Sao lưu toàn bộ dữ liệu JSON">
+                    <button type="button" onclick="exportJSON()" class="flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:border-slate-300 transition-all shadow-2xs" title="Sao lưu toàn bộ dữ liệu JSON">
                         <i data-lucide="download" class="w-3.5 h-3.5 text-blue-600"></i>
                         <span>Sao lưu</span>
                     </button>
@@ -172,11 +189,11 @@
                     <input type="file" id="import-json-input" accept=".json" onchange="importJSON(event)" class="hidden">
                 </label>
                 <div class="grid grid-cols-2 gap-1.5">
-                    <button onclick="openResetConfirmModal()" class="flex items-center justify-center gap-1 px-2 py-2 text-[11px] font-medium text-amber-700 bg-amber-50/90 border border-amber-200/80 rounded-lg hover:bg-amber-100 transition-all" title="Nạp lại dữ liệu demo ban đầu">
+                    <button type="button" onclick="openResetConfirmModal()" class="flex items-center justify-center gap-1 px-2 py-2 text-[11px] font-medium text-amber-700 bg-amber-50/90 border border-amber-200/80 rounded-lg hover:bg-amber-100 transition-all" title="Nạp lại dữ liệu demo ban đầu">
                         <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 shrink-0"></i>
                         <span class="truncate">Dữ liệu mẫu</span>
                     </button>
-                    <button onclick="openClearAllConfirmModal()" class="flex items-center justify-center gap-1 px-2 py-2 text-[11px] font-medium text-rose-700 bg-rose-50/90 border border-rose-200/80 rounded-lg hover:bg-rose-100 transition-all" title="Xóa sạch toàn bộ dự án, việc và nhân viên">
+                    <button type="button" onclick="openClearAllConfirmModal()" class="flex items-center justify-center gap-1 px-2 py-2 text-[11px] font-medium text-rose-700 bg-rose-50/90 border border-rose-200/80 rounded-lg hover:bg-rose-100 transition-all" title="Xóa sạch toàn bộ dự án, việc và nhân viên">
                         <i data-lucide="trash-2" class="w-3.5 h-3.5 shrink-0"></i>
                         <span class="truncate">Xóa sạch</span>
                     </button>
@@ -190,28 +207,28 @@
             <!-- Header Trên Cùng -->
             <header class="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0">
                 <div class="flex items-center gap-3">
-                    <button onclick="toggleSidebar()" aria-label="Mở menu" class="lg:hidden p-2 text-slate-500 hover:bg-slate-100 rounded-xl">
+                    <button type="button" onclick="toggleSidebar()" aria-label="Mở menu" class="lg:hidden p-2 text-slate-500 hover:bg-slate-100 rounded-xl">
                         <i data-lucide="menu" class="w-5 h-5"></i>
                     </button>
                     <div>
                         <h1 id="page-title" class="text-lg sm:text-xl font-bold text-slate-900">Tổng quan hệ thống</h1>
-                    <div class="flex items-center gap-2">
-                        <p id="page-subtitle" class="text-xs text-slate-500 hidden sm:block">Theo dõi tiến độ dự án và hiệu suất làm việc của đội ngũ</p>
-                        <span id="sync-status-badge" class="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-                            <span>Đang kết nối...</span>
-                        </span>
+                        <div class="flex items-center gap-2">
+                            <p id="page-subtitle" class="text-xs text-slate-500 hidden sm:block">Theo dõi tiến độ dự án và hiệu suất làm việc của đội ngũ</p>
+                            <span id="sync-status-badge" class="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                                <span>Đang kết nối...</span>
+                            </span>
+                        </div>
                     </div>
                 </div>
-            </div>
 
                 <!-- Nút hành động nhanh -->
                 <div class="flex items-center gap-2">
-                    <button onclick="openProjectModal()" class="flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-all shadow-2xs">
+                    <button type="button" onclick="openProjectModal()" class="flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-all shadow-2xs">
                         <i data-lucide="folder-plus" class="w-4 h-4 text-blue-600"></i>
                         <span class="hidden sm:inline">Dự án mới</span>
                     </button>
-                    <button onclick="openTaskModal()" class="flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition-all shadow-sm shadow-blue-600/20">
+                    <button type="button" onclick="openTaskModal()" class="flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition-all shadow-sm shadow-blue-600/20">
                         <i data-lucide="plus" class="w-4 h-4"></i>
                         <span>Giao việc mới</span>
                     </button>
@@ -304,7 +321,7 @@
                         <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs">
                             <div class="flex items-center justify-between mb-4">
                                 <h3 class="font-bold text-slate-900 text-base">Tình trạng các Dự án</h3>
-                                <button onclick="switchTab('projects')" class="text-xs font-semibold text-blue-600 hover:underline">Xem tất cả &rarr;</button>
+                                <button type="button" onclick="switchTab('projects')" class="text-xs font-semibold text-blue-600 hover:underline">Xem tất cả &rarr;</button>
                             </div>
                             <div id="dashboard-project-summary" class="space-y-4">
                                 <!-- Render bằng JS -->
@@ -314,7 +331,7 @@
                         <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs">
                             <div class="flex items-center justify-between mb-4">
                                 <h3 class="font-bold text-slate-900 text-base">Cần chú ý & Hạn chót</h3>
-                                <button onclick="switchTab('tasks')" class="text-xs font-semibold text-blue-600 hover:underline">Bảng việc &rarr;</button>
+                                <button type="button" onclick="switchTab('tasks')" class="text-xs font-semibold text-blue-600 hover:underline">Bảng việc &rarr;</button>
                             </div>
                             <div id="dashboard-urgent-tasks" class="space-y-3">
                                 <!-- Render bằng JS -->
@@ -328,13 +345,13 @@
                     <!-- Thanh lọc dự án -->
                     <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200/80">
                         <div class="flex flex-wrap items-center gap-2">
-                            <button onclick="filterProjectsByStatus('ALL')" id="proj-filter-ALL" class="proj-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white transition-all">Tất cả</button>
-                            <button onclick="filterProjectsByStatus('Đang thực hiện')" id="proj-filter-doing" class="proj-filter-btn px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">Đang thực hiện</button>
-                            <button onclick="filterProjectsByStatus('Lên kế hoạch')" id="proj-filter-plan" class="proj-filter-btn px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">Lên kế hoạch</button>
-                            <button onclick="filterProjectsByStatus('Tạm dừng')" id="proj-filter-paused" class="proj-filter-btn px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">Tạm dừng</button>
-                            <button onclick="filterProjectsByStatus('Hoàn thành')" id="proj-filter-done" class="proj-filter-btn px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">Hoàn thành</button>
+                            <button type="button" onclick="filterProjectsByStatus('ALL')" id="proj-filter-ALL" class="proj-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white transition-all">Tất cả</button>
+                            <button type="button" onclick="filterProjectsByStatus('Đang thực hiện')" id="proj-filter-doing" class="proj-filter-btn px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">Đang thực hiện</button>
+                            <button type="button" onclick="filterProjectsByStatus('Lên kế hoạch')" id="proj-filter-plan" class="proj-filter-btn px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">Lên kế hoạch</button>
+                            <button type="button" onclick="filterProjectsByStatus('Tạm dừng')" id="proj-filter-paused" class="proj-filter-btn px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">Tạm dừng</button>
+                            <button type="button" onclick="filterProjectsByStatus('Hoàn thành')" id="proj-filter-done" class="proj-filter-btn px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">Hoàn thành</button>
                         </div>
-                        <button onclick="openProjectModal()" class="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition-all">
+                        <button type="button" onclick="openProjectModal()" class="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition-all">
                             <i data-lucide="folder-plus" class="w-4 h-4"></i>
                             <span>Tạo Dự án mới</span>
                         </button>
@@ -360,11 +377,11 @@
                             <!-- Chuyển đổi Kanban / Danh sách -->
                             <div class="flex items-center gap-2">
                                 <div class="inline-flex p-1 bg-slate-100 rounded-xl">
-                                    <button onclick="setTaskViewMode('kanban')" id="view-btn-kanban" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-2xs transition-all">
+                                    <button type="button" onclick="setTaskViewMode('kanban')" id="view-btn-kanban" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-2xs transition-all">
                                         <i data-lucide="kanban" class="w-3.5 h-3.5"></i>
                                         <span>Bảng Kanban</span>
                                     </button>
-                                    <button onclick="setTaskViewMode('list')" id="view-btn-list" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all">
+                                    <button type="button" onclick="setTaskViewMode('list')" id="view-btn-list" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all">
                                         <i data-lucide="list" class="w-3.5 h-3.5"></i>
                                         <span>Danh sách</span>
                                     </button>
@@ -397,7 +414,7 @@
                                     <option value="Chờ duyệt">Chờ duyệt</option>
                                     <option value="Hoàn thành">Hoàn thành</option>
                                 </select>
-                                <button onclick="resetTaskFilters()" title="Xóa bộ lọc" class="p-2 text-slate-500 hover:text-rose-600 bg-slate-100 hover:bg-rose-50 rounded-xl transition-colors">
+                                <button type="button" onclick="resetTaskFilters()" title="Xóa bộ lọc" class="p-2 text-slate-500 hover:text-rose-600 bg-slate-100 hover:bg-rose-50 rounded-xl transition-colors">
                                     <i data-lucide="filter-x" class="w-4 h-4"></i>
                                 </button>
                             </div>
@@ -414,7 +431,7 @@
                                     <h3 class="font-bold text-sm text-slate-700">Cần làm</h3>
                                     <span id="count-col-todo" class="text-xs font-bold bg-white text-slate-600 px-2 py-0.5 rounded-full border border-slate-200">0</span>
                                 </div>
-                                <button onclick="openTaskModal(null, 'Cần làm')" aria-label="Thêm công việc vào cột Cần làm" class="p-1 text-slate-400 hover:text-blue-600 rounded-lg hover:bg-white transition-colors">
+                                <button type="button" onclick="openTaskModal(null, 'Cần làm')" aria-label="Thêm công việc vào cột Cần làm" class="p-1 text-slate-400 hover:text-blue-600 rounded-lg hover:bg-white transition-colors">
                                     <i data-lucide="plus" class="w-4 h-4"></i>
                                 </button>
                             </div>
@@ -429,7 +446,7 @@
                                     <h3 class="font-bold text-sm text-blue-900">Đang thực hiện</h3>
                                     <span id="count-col-doing" class="text-xs font-bold bg-white text-blue-600 px-2 py-0.5 rounded-full border border-blue-200">0</span>
                                 </div>
-                                <button onclick="openTaskModal(null, 'Đang thực hiện')" aria-label="Thêm công việc vào cột Đang thực hiện" class="p-1 text-blue-400 hover:text-blue-600 rounded-lg hover:bg-white transition-colors">
+                                <button type="button" onclick="openTaskModal(null, 'Đang thực hiện')" aria-label="Thêm công việc vào cột Đang thực hiện" class="p-1 text-blue-400 hover:text-blue-600 rounded-lg hover:bg-white transition-colors">
                                     <i data-lucide="plus" class="w-4 h-4"></i>
                                 </button>
                             </div>
@@ -444,7 +461,7 @@
                                     <h3 class="font-bold text-sm text-amber-900">Chờ duyệt</h3>
                                     <span id="count-col-review" class="text-xs font-bold bg-white text-amber-600 px-2 py-0.5 rounded-full border border-amber-200">0</span>
                                 </div>
-                                <button onclick="openTaskModal(null, 'Chờ duyệt')" aria-label="Thêm công việc vào cột Chờ duyệt" class="p-1 text-amber-400 hover:text-amber-600 rounded-lg hover:bg-white transition-colors">
+                                <button type="button" onclick="openTaskModal(null, 'Chờ duyệt')" aria-label="Thêm công việc vào cột Chờ duyệt" class="p-1 text-amber-400 hover:text-amber-600 rounded-lg hover:bg-white transition-colors">
                                     <i data-lucide="plus" class="w-4 h-4"></i>
                                 </button>
                             </div>
@@ -459,7 +476,7 @@
                                     <h3 class="font-bold text-sm text-emerald-900">Hoàn thành</h3>
                                     <span id="count-col-done" class="text-xs font-bold bg-white text-emerald-600 px-2 py-0.5 rounded-full border border-emerald-200">0</span>
                                 </div>
-                                <button onclick="openTaskModal(null, 'Hoàn thành')" aria-label="Thêm công việc vào cột Hoàn thành" class="p-1 text-emerald-400 hover:text-emerald-600 rounded-lg hover:bg-white transition-colors">
+                                <button type="button" onclick="openTaskModal(null, 'Hoàn thành')" aria-label="Thêm công việc vào cột Hoàn thành" class="p-1 text-emerald-400 hover:text-emerald-600 rounded-lg hover:bg-white transition-colors">
                                     <i data-lucide="plus" class="w-4 h-4"></i>
                                 </button>
                             </div>
@@ -498,7 +515,7 @@
                             <h3 class="font-bold text-slate-900">Danh sách Nhân sự</h3>
                             <p class="text-xs text-slate-500">Theo dõi năng suất và khối lượng công việc từng thành viên</p>
                         </div>
-                        <button onclick="openEmployeeModal()" class="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition-all">
+                        <button type="button" onclick="openEmployeeModal()" class="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition-all">
                             <i data-lucide="user-plus" class="w-4 h-4"></i>
                             <span>Thêm Nhân viên</span>
                         </button>
@@ -515,14 +532,14 @@
 
     <!-- ==================== MODAL 1: THÊM / SỬA DỰ ÁN ==================== -->
     <div id="project-modal" role="dialog" aria-modal="true" aria-labelledby="project-modal-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-        <div class="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
                 <h3 id="project-modal-title" class="font-bold text-lg text-slate-900">Tạo Dự án mới</h3>
-                <button onclick="closeModal('project-modal')" aria-label="Đóng" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+                <button type="button" onclick="closeModal('project-modal')" aria-label="Đóng" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
-            <form id="project-form" onsubmit="saveProject(event)" class="p-6 space-y-4">
+            <form id="project-form" onsubmit="saveProject(event)" class="p-6 space-y-4 overflow-y-auto">
                 <input type="hidden" id="project-id">
                 
                 <div>
@@ -588,7 +605,7 @@
         <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-xl border border-slate-200 overflow-hidden">
             <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
                 <h3 id="task-modal-title" class="font-bold text-lg text-slate-900">Giao công việc mới</h3>
-                <button onclick="closeModal('task-modal')" aria-label="Đóng" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+                <button type="button" onclick="closeModal('task-modal')" aria-label="Đóng" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
@@ -684,7 +701,7 @@
         <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
             <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
                 <h3 id="employee-modal-title" class="font-bold text-lg text-slate-900">Thêm Nhân viên mới</h3>
-                <button onclick="closeModal('employee-modal')" aria-label="Đóng" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+                <button type="button" onclick="closeModal('employee-modal')" aria-label="Đóng" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
@@ -738,7 +755,7 @@
         </div>
     </div>
 
-    <!-- ==================== MODAL 4: XÁC NHẬN HÀNH ĐỘNG (THAY THẾ CONFIRM) ==================== -->
+    <!-- ==================== MODAL 4: XÁC NHẬN HÀNH ĐỘNG ==================== -->
     <div id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
         <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200 text-center space-y-4">
             <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
@@ -749,19 +766,19 @@
                 <p id="confirm-message" class="text-sm text-slate-500 mt-1">Bạn có chắc chắn muốn thực hiện hành động này?</p>
             </div>
             <div class="flex items-center justify-center gap-2.5 pt-2">
-                <button onclick="closeModal('confirm-modal')" class="flex-1 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">Hủy bỏ</button>
-                <button id="confirm-action-btn" class="flex-1 py-2.5 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors">Xác nhận</button>
+                <button type="button" onclick="closeModal('confirm-modal')" class="flex-1 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">Hủy bỏ</button>
+                <button type="button" id="confirm-action-btn" class="flex-1 py-2.5 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors">Xác nhận</button>
             </div>
         </div>
     </div>
 
-    <!-- ==================== LOGIC JAVASCRIPT & FIREBASE FIRESTORE ==================== -->
+    <!-- ==================== LOGIC JAVASCRIPT & FIREBASE ==================== -->
     <script type="module">
-        // Firebase được nạp động để nếu CDN lỗi, ứng dụng vẫn chạy ở chế độ cục bộ
+        // SDK Firebase được nạp động để ứng dụng vẫn chạy được khi chưa cấu hình hoặc ngoại tuyến
         let initializeApp, getAuth, signInAnonymously, signInWithCustomToken;
         let getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot, collection, writeBatch, arrayUnion, GoogleAuthProvider, signInWithPopup, signOut, getStorage, sRef, uploadBytesResumable, getDownloadURL, deleteObject;
 
-        // Cấu hình Firebase từ môi trường
+        // Cấu hình Firebase từ môi trường hoặc người dùng
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'taskflow-vn-default';
         // >>> DÁN CẤU HÌNH FIREBASE CỦA BẠN VÀO ĐÂY (Project settings > Your apps > Web app) <<<
         const MY_FIREBASE_CONFIG = { apiKey: '', authDomain: '', projectId: '', storageBucket: '', messagingSenderId: '', appId: '' };
@@ -771,135 +788,408 @@
         let app = null;
         let db = null;
         let auth = null;
+        let storage = null;
         let currentUser = null;
 
-        // ===== Tiện ích chung: múi giờ, chuẩn hóa dữ liệu, chế độ cục bộ =====
+        // ===== Hằng số & trạng thái chung =====
         const TASK_STATUSES = ['Cần làm', 'Đang thực hiện', 'Chờ duyệt', 'Hoàn thành'];
         const PROJECT_STATUSES = ['Lên kế hoạch', 'Đang thực hiện', 'Tạm dừng', 'Hoàn thành'];
         const PRIORITIES = ['Thấp', 'Trung bình', 'Cao'];
         const EMP_COLORS = ['bg-blue-600', 'bg-emerald-600', 'bg-violet-600', 'bg-amber-600', 'bg-pink-600', 'bg-cyan-600'];
         const STATUS_SLUG = { ALL: 'ALL', 'Cần làm': 'todo', 'Đang thực hiện': 'doing', 'Chờ duyệt': 'review', 'Hoàn thành': 'done', 'Lên kế hoạch': 'plan', 'Tạm dừng': 'paused' };
         const LOCAL_KEY = 'taskflow-vn-local-data-v1';
-        let useLocal = false, lastChartSig = null, refreshQueued = false;
+        const MAX_FILE_MB = 25;
+        const MAX_LOGO_MB = 2;
 
-        // Ngày theo múi giờ máy người dùng (toISOString trả về ngày UTC nên lệch 1 ngày ở VN từ 0h-7h)
+        let useLocal = false;
+        let lastChartSig = null;
+        let refreshQueued = false;
+        let deniedShown = false;
+        let quickTarget = null;
+        let pendingFiles = [];
+        let existingFiles = [];
+        let removedFiles = [];
+        let customBrandLogo = null;
+        let draggedTaskId = null;
+
+        // Trạng thái giao diện
+        let appData = { employees: [], projects: [], tasks: [] };
+        let currentTab = 'dashboard';
+        let projectStatusFilter = 'ALL';
+        let taskViewMode = 'kanban'; // 'kanban' | 'list'
+        let projectChartInstance = null;
+        let employeeChartInstance = null;
+
+        // ===== Tiện ích ngày giờ & giao diện =====
         function localDate(offset = 0) {
-            const d = new Date(); d.setDate(d.getDate() + offset);
+            const d = new Date();
+            d.setDate(d.getDate() + offset);
             const p = n => String(n).padStart(2, '0');
             return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
         }
+
         function formatDateTimeVN(d) {
             const p = n => String(n).padStart(2, '0');
             return `${p(d.getHours())}:${p(d.getMinutes())} ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
         }
+
         function safeIcons() {
-            try { if (window.lucide) window.lucide.createIcons(); } catch (e) { console.warn(e); }
+            try {
+                if (window.lucide) window.lucide.createIcons();
+            } catch (e) {
+                console.warn(e);
+            }
             document.querySelectorAll('button[title]:not([aria-label])').forEach(b => b.setAttribute('aria-label', b.title));
         }
+
         function scheduleRefresh() {
             if (refreshQueued) return;
             refreshQueued = true;
-            requestAnimationFrame(() => { refreshQueued = false; refreshAllUI(); });
+            requestAnimationFrame(() => {
+                refreshQueued = false;
+                refreshAllUI();
+            });
         }
 
         const safeId = id => String(id ?? '').replace(/[^A-Za-z0-9_-]/g, '');
         const newId = prefix => prefix + Date.now() + Math.random().toString(36).slice(2, 6);
         const asStr = v => String(v ?? '');
-        function normEmployee(e) { e = e || {}; return { ...e, id: safeId(e.id) || newId('emp-'), name: asStr(e.name), role: asStr(e.role), dept: asStr(e.dept), email: asStr(e.email), color: EMP_COLORS.includes(e.color) ? e.color : 'bg-slate-500' }; }
-        function normProject(p) { p = p || {}; return { ...p, id: safeId(p.id) || newId('proj-'), name: asStr(p.name), description: asStr(p.description), startDate: asStr(p.startDate), endDate: asStr(p.endDate), status: PROJECT_STATUSES.includes(p.status) ? p.status : 'Lên kế hoạch', color: /^#[0-9a-fA-F]{6}$/.test(p.color) ? p.color : '#2563eb', files: normFiles(p.files) }; }
+
+        function normFiles(a) {
+            return (Array.isArray(a) ? a : [])
+                .map(f => f || {})
+                .map(f => ({
+                    name: asStr(f.name),
+                    path: asStr(f.path),
+                    url: /^https:\/\//.test(f.url) ? f.url : '',
+                    size: Number(f.size) || 0,
+                    type: asStr(f.type),
+                    by: asStr(f.by),
+                    at: asStr(f.at)
+                }));
+        }
+
+        function normEmployee(e) {
+            e = e || {};
+            return {
+                ...e,
+                id: safeId(e.id) || newId('emp-'),
+                name: asStr(e.name),
+                role: asStr(e.role),
+                dept: asStr(e.dept),
+                email: asStr(e.email),
+                color: EMP_COLORS.includes(e.color) ? e.color : 'bg-slate-500'
+            };
+        }
+
+        function normProject(p) {
+            p = p || {};
+            return {
+                ...p,
+                id: safeId(p.id) || newId('proj-'),
+                name: asStr(p.name),
+                description: asStr(p.description),
+                startDate: asStr(p.startDate),
+                endDate: asStr(p.endDate),
+                status: PROJECT_STATUSES.includes(p.status) ? p.status : 'Lên kế hoạch',
+                color: /^#[0-9a-fA-F]{6}$/.test(p.color) ? p.color : '#2563eb',
+                files: normFiles(p.files)
+            };
+        }
+
         function normTask(t) {
             t = t || {};
-            return { ...t, id: safeId(t.id) || newId('task-'), title: asStr(t.title), description: asStr(t.description), projectId: safeId(t.projectId), assigneeId: safeId(t.assigneeId),
-                status: TASK_STATUSES.includes(t.status) ? t.status : 'Cần làm', priority: PRIORITIES.includes(t.priority) ? t.priority : 'Trung bình',
-                deadline: asStr(t.deadline), progress: Math.min(100, Math.max(0, Math.round(Number(t.progress) || 0))),
-                comments: (Array.isArray(t.comments) ? t.comments : []).map(c => ({ author: asStr(c && c.author), text: asStr(c && c.text), time: asStr(c && c.time) })) };
+            return {
+                ...t,
+                id: safeId(t.id) || newId('task-'),
+                title: asStr(t.title),
+                description: asStr(t.description),
+                projectId: safeId(t.projectId),
+                assigneeId: safeId(t.assigneeId),
+                status: TASK_STATUSES.includes(t.status) ? t.status : 'Cần làm',
+                priority: PRIORITIES.includes(t.priority) ? t.priority : 'Trung bình',
+                deadline: asStr(t.deadline),
+                progress: Math.min(100, Math.max(0, Math.round(Number(t.progress) || 0))),
+                comments: (Array.isArray(t.comments) ? t.comments : []).map(c => ({
+                    author: asStr(c && c.author),
+                    text: asStr(c && c.text),
+                    time: asStr(c && c.time)
+                }))
+            };
         }
+
         const NORMS = { employees: normEmployee, projects: normProject, tasks: normTask };
 
+        // ===== Logo thương hiệu tùy chỉnh =====
+        function isSafeImageSrc(src) {
+            if (typeof src !== 'string' || !src) return false;
+            return /^https:\/\//.test(src) || /^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(src);
+        }
+
+        function applyBrandLogoUI() {
+            const img = document.getElementById('brand-logo-img');
+            const defEl = document.getElementById('brand-logo-default');
+            const resetBtn = document.getElementById('brand-logo-reset');
+            if (!img || !defEl) return;
+
+            const validSrc = isSafeImageSrc(customBrandLogo) ? customBrandLogo : '';
+            if (validSrc) {
+                img.src = validSrc;
+                img.classList.remove('hidden');
+                defEl.classList.add('hidden');
+                if (resetBtn) resetBtn.classList.remove('hidden');
+            } else {
+                img.removeAttribute('src');
+                img.classList.add('hidden');
+                defEl.classList.remove('hidden');
+                if (resetBtn) resetBtn.classList.add('hidden');
+            }
+        }
+
+        function triggerBrandLogoUpload() {
+            const input = document.getElementById('brand-logo-input');
+            if (input) input.click();
+        }
+
+        function readFileAsDataUrl(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result || ''));
+                reader.onerror = () => reject(reader.error || new Error('read-error'));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function prepareLogoDataUrl(file) {
+            if (file.type === 'image/svg+xml' || file.type === 'image/gif') {
+                return await readFileAsDataUrl(file);
+            }
+            try {
+                const bmp = await createImageBitmap(file);
+                const maxSide = 256;
+                const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(bmp.width * scale));
+                canvas.height = Math.max(1, Math.round(bmp.height * scale));
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+                const outType = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
+                return canvas.toDataURL(outType, 0.9);
+            } catch (e) {
+                return await readFileAsDataUrl(file);
+            }
+        }
+
+        async function persistBrandLogoValue(logoValue) {
+            customBrandLogo = logoValue || null;
+            applyBrandLogoUI();
+            if (useLocal) {
+                localSave();
+                return;
+            }
+            if (!currentUser) {
+                showToast('Đã cập nhật logo tạm thời trên phiên này.', 'info');
+                return;
+            }
+            try {
+                await dbSetDoc(getPublicDoc('settings', 'branding'), {
+                    logoDataUrl: customBrandLogo || '',
+                    updatedAt: new Date().toISOString()
+                }, { merge: true });
+            } catch (err) {
+                console.error(err);
+                showToast('Không lưu được logo lên Cloud, đã giữ trên phiên hiện tại.', 'error');
+            }
+        }
+
+        async function handleBrandLogoUpload(input) {
+            const file = input && input.files && input.files[0];
+            if (input) input.value = '';
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showToast('Vui lòng chọn file hình ảnh (PNG, JPG, WEBP, SVG)!', 'error');
+                return;
+            }
+            if (file.size > MAX_LOGO_MB * 1048576) {
+                showToast(`Logo vượt quá giới hạn ${MAX_LOGO_MB} MB!`, 'error');
+                return;
+            }
+            try {
+                const dataUrl = await prepareLogoDataUrl(file);
+                if (!isSafeImageSrc(dataUrl)) {
+                    showToast('Định dạng ảnh logo không hợp lệ!', 'error');
+                    return;
+                }
+                await persistBrandLogoValue(dataUrl);
+                showToast('Đã cập nhật logo hệ thống thành công!', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Lỗi khi đọc file logo!', 'error');
+            }
+        }
+
+        async function resetBrandLogo() {
+            await persistBrandLogoValue(null);
+            showToast('Đã khôi phục logo mặc định!', 'info');
+        }
+
         // ===== Đăng nhập Google =====
-        let storage = null, deniedShown = false, quickTarget = null;
         function showLogin(msg, denied) {
             const o = document.getElementById('login-overlay');
-            o.classList.remove('hidden'); o.classList.add('flex');
+            o.classList.remove('hidden');
+            o.classList.add('flex');
             document.getElementById('login-msg').textContent = msg || 'Đăng nhập bằng tài khoản Google đã được cấp quyền để xem và cập nhật dự án.';
             document.getElementById('login-signout').classList.toggle('hidden', !denied);
             document.getElementById('login-newtab').href = location.href;
             updateSyncBadge('error', 'Chưa đăng nhập');
         }
-        function hideLogin() { const o = document.getElementById('login-overlay'); o.classList.add('hidden'); o.classList.remove('flex'); }
+
+        function hideLogin() {
+            const o = document.getElementById('login-overlay');
+            o.classList.add('hidden');
+            o.classList.remove('flex');
+        }
+
         function handleListenError(err) {
             if (err && err.code === 'permission-denied' && !deniedShown) {
                 deniedShown = true;
                 showLogin(`Tài khoản ${(auth && auth.currentUser && auth.currentUser.email) || ''} chưa được cấp quyền. Hãy liên hệ quản trị viên để được thêm vào danh sách.`, true);
             }
         }
+
         function updateUserUI() {
             const u = auth && auth.currentUser;
             if (!USE_GOOGLE_AUTH || !u) return;
             const b = document.getElementById('signout-btn');
-            b.classList.remove('hidden'); b.textContent = 'Đăng xuất · ' + (u.email || '');
+            b.classList.remove('hidden');
+            b.textContent = 'Đăng xuất · ' + (u.email || '');
             const r = document.querySelector('[onclick="openResetConfirmModal()"]');
-            if (r && r.parentElement) r.parentElement.classList.add('hidden'); // tránh thành viên lỡ xóa sạch dữ liệu chung
+            if (r && r.parentElement) r.parentElement.classList.add('hidden');
         }
+
         async function googleSignIn() {
-            try { await signInWithPopup(auth, new GoogleAuthProvider()); deniedShown = false; await startCloud(); }
-            catch (err) { console.error(err); document.getElementById('login-msg').textContent = 'Đăng nhập không thành công (' + (err.code || err.message) + '). Thử mở trong tab mới.'; }
+            try {
+                await signInWithPopup(auth, new GoogleAuthProvider());
+                deniedShown = false;
+                await startCloud();
+            } catch (err) {
+                console.error(err);
+                document.getElementById('login-msg').textContent = 'Đăng nhập không thành công (' + (err.code || err.message) + '). Thử mở trong tab mới.';
+            }
         }
-        async function doSignOut() { try { await signOut(auth); } catch (e) { console.warn(e); } location.reload(); }
+
+        async function doSignOut() {
+            try {
+                if (auth) await signOut(auth);
+            } catch (e) {
+                console.warn(e);
+            }
+            location.reload();
+        }
 
         // ===== Tải bản vẽ / hình ảnh lên Firebase Storage =====
-        const MAX_FILE_MB = 25;
-        let pendingFiles = [], existingFiles = [], removedFiles = [];
-        function normFiles(a) {
-            return (Array.isArray(a) ? a : []).map(f => f || {}).map(f => ({ name: asStr(f.name), path: asStr(f.path), url: /^https:\/\//.test(f.url) ? f.url : '', size: Number(f.size) || 0, type: asStr(f.type), by: asStr(f.by), at: asStr(f.at) }));
-        }
         const fmtSize = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+
         function addPendingFiles(input) {
+            if (!input || !input.files) return;
             [...input.files].forEach(f => {
-                if (f.size > MAX_FILE_MB * 1048576) showToast(`"${f.name}" vượt quá ${MAX_FILE_MB} MB`, 'error'); else pendingFiles.push(f);
+                if (f.size > MAX_FILE_MB * 1048576) {
+                    showToast(`"${f.name}" vượt quá ${MAX_FILE_MB} MB`, 'error');
+                } else {
+                    pendingFiles.push(f);
+                }
             });
-            input.value = ''; renderProjectFiles();
+            input.value = '';
+            renderProjectFiles();
         }
-        function removePendingFile(i) { pendingFiles.splice(i, 1); renderProjectFiles(); }
-        function removeExistingFile(i) { removedFiles.push(existingFiles[i]); existingFiles.splice(i, 1); renderProjectFiles(); }
+
+        function removePendingFile(i) {
+            pendingFiles.splice(i, 1);
+            renderProjectFiles();
+        }
+
+        function removeExistingFile(i) {
+            removedFiles.push(existingFiles[i]);
+            existingFiles.splice(i, 1);
+            renderProjectFiles();
+        }
+
         function renderProjectFiles() {
             const ul = document.getElementById('project-files-list');
             if (!ul) return;
-            const li = (name, size, left, fn, i) => `<li class="flex items-center justify-between gap-2 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs"><span class="truncate">${left}${escapeHTML(name)} <span class="text-slate-400">(${fmtSize(size)})</span></span><button type="button" onclick="${fn}(${i})" aria-label="Bỏ file" class="text-rose-500 hover:text-rose-700 shrink-0">✕</button></li>`;
-            ul.innerHTML = existingFiles.map((f, i) => li(f.name, f.size, f.url ? `<a href="${escapeHTML(f.url)}" target="_blank" rel="noopener" class="text-blue-600 mr-1.5">Xem</a>` : '', 'removeExistingFile', i)).join('')
-                + pendingFiles.map((f, i) => li(f.name, f.size, '<span class="text-amber-600 mr-1.5">Mới</span>', 'removePendingFile', i)).join('');
+            const li = (name, size, left, fn, i) => `
+                <li class="flex items-center justify-between gap-2 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs">
+                    <span class="truncate">${left}${escapeHTML(name)} <span class="text-slate-400">(${fmtSize(size)})</span></span>
+                    <button type="button" onclick="${fn}(${i})" aria-label="Bỏ file" class="text-rose-500 hover:text-rose-700 shrink-0">✕</button>
+                </li>
+            `;
+            ul.innerHTML =
+                existingFiles.map((f, i) => li(f.name, f.size, f.url ? `<a href="${escapeHTML(f.url)}" target="_blank" rel="noopener" class="text-blue-600 mr-1.5">Xem</a>` : '', 'removeExistingFile', i)).join('') +
+                pendingFiles.map((f, i) => li(f.name, f.size, '<span class="text-amber-600 mr-1.5">Mới</span>', 'removePendingFile', i)).join('');
         }
+
         async function compressImage(file) {
             if (!file.type.startsWith('image/') || file.type === 'image/gif' || file.size < 3 * 1048576) return file;
             try {
                 const bmp = await createImageBitmap(file);
                 const k = Math.min(1, 3200 / Math.max(bmp.width, bmp.height));
-                const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+                const c = document.createElement('canvas');
+                c.width = Math.round(bmp.width * k);
+                c.height = Math.round(bmp.height * k);
                 c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
                 const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
                 if (blob && blob.size < file.size) return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
-            } catch (e) { console.warn(e); }
+            } catch (e) {
+                console.warn(e);
+            }
             return file;
         }
+
         async function uploadPendingFiles(projId, list) {
             const out = [];
             if (!list.length) return out;
-            if (useLocal || !storage) { showToast('Cần cấu hình Firebase Storage để tải file lên.', 'error'); throw new Error('no-storage'); }
-            const u = auth.currentUser, btn = document.querySelector('#project-form button[type="submit"]');
+            if (useLocal || !storage) {
+                showToast('Cần cấu hình Firebase Storage để tải file lên.', 'error');
+                throw new Error('no-storage');
+            }
+            const u = auth.currentUser;
+            const btn = document.querySelector('#project-form button[type="submit"]');
             for (let i = 0; i < list.length; i++) {
                 const f = await compressImage(list[i]);
                 const path = `projects/${projId}/${Date.now()}_${i}_${f.name.replace(/[^\w.\-]+/g, '_')}`;
                 const r = sRef(storage, path);
                 await new Promise((res, rej) => {
                     uploadBytesResumable(r, f, { contentType: f.type || 'application/octet-stream' }).on('state_changed',
-                        s => { if (btn) btn.textContent = `Đang tải ${i + 1}/${list.length} – ${Math.round(100 * s.bytesTransferred / s.totalBytes)}%`; }, rej, res);
+                        s => {
+                            if (btn) btn.textContent = `Đang tải ${i + 1}/${list.length} – ${Math.round(100 * s.bytesTransferred / s.totalBytes)}%`;
+                        }, rej, res);
                 });
-                out.push({ name: list[i].name, path, url: await getDownloadURL(r), size: f.size, type: f.type || '', by: (u && (u.displayName || u.email)) || '', at: localDate() });
+                out.push({
+                    name: list[i].name,
+                    path,
+                    url: await getDownloadURL(r),
+                    size: f.size,
+                    type: f.type || '',
+                    by: (u && (u.displayName || u.email)) || '',
+                    at: localDate()
+                });
             }
             return out;
         }
-        async function deleteStoredFile(f) { try { if (!useLocal && storage && f && f.path) await deleteObject(sRef(storage, f.path)); } catch (e) { console.warn(e); } }
-        function quickUpload(projId) { quickTarget = projId; document.getElementById('quick-upload-input').click(); }
+
+        async function deleteStoredFile(f) {
+            try {
+                if (!useLocal && storage && f && f.path) await deleteObject(sRef(storage, f.path));
+            } catch (e) {
+                console.warn(e);
+            }
+        }
+
+        function quickUpload(projId) {
+            quickTarget = projId;
+            document.getElementById('quick-upload-input').click();
+        }
+
         async function handleQuickUpload(input) {
             const files = [...input.files].filter(f => f.size <= MAX_FILE_MB * 1048576 || (showToast(`"${f.name}" vượt quá ${MAX_FILE_MB} MB`, 'error'), false));
             input.value = '';
@@ -907,59 +1197,123 @@
             try {
                 showToast('Đang tải lên...', 'info');
                 const up = await uploadPendingFiles(quickTarget, files);
-                await setDoc(getPublicDoc('projects', quickTarget), { files: arrayUnion(...up) }, { merge: true });
+                await dbSetDoc(getPublicDoc('projects', quickTarget), { files: arrayUnion(...up) }, { merge: true });
                 showToast(`Đã tải lên ${up.length} file`, 'success');
-            } catch (e) { console.error(e); showToast('Tải file thất bại!', 'error'); }
-        }
-        function projectFilesHtml(p) {
-            const files = p.files || [], isImg = f => f.type.startsWith('image/');
-            const imgs = files.filter(f => f.url && isImg(f)), docs = files.filter(f => f.url && !isImg(f));
-            const thumbs = imgs.slice(0, 4).map(f => `<a href="${escapeHTML(f.url)}" target="_blank" rel="noopener" title="${escapeHTML(f.name)}"><img src="${escapeHTML(f.url)}" alt="${escapeHTML(f.name)}" loading="lazy" class="w-12 h-12 object-cover rounded-lg border border-slate-200"></a>`).join('');
-            const links = docs.slice(0, 3).map(f => `<a href="${escapeHTML(f.url)}" target="_blank" rel="noopener" class="block truncate text-xs text-blue-600 hover:underline">📄 ${escapeHTML(f.name)}</a>`).join('');
-            return `<div class="mb-4 space-y-2"><div class="flex flex-wrap gap-1.5">${thumbs}${imgs.length > 4 ? `<span class="text-xs text-slate-400 self-center">+${imgs.length - 4}</span>` : ''}</div>${links}<button type="button" onclick="quickUpload('${p.id}')" class="text-xs font-semibold text-blue-600 hover:underline">＋ Tải ảnh / bản vẽ (${files.length})</button></div>`;
+            } catch (e) {
+                console.error(e);
+                showToast('Tải file thất bại!', 'error');
+            }
         }
 
-        // ===== Chế độ cục bộ (localStorage) khi không có Firebase =====
-        function localSave() { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(appData)); } catch (e) { console.warn(e); } }
+        function projectFilesHtml(p) {
+            const files = p.files || [];
+            const isImg = f => f.type.startsWith('image/');
+            const imgs = files.filter(f => f.url && isImg(f));
+            const docs = files.filter(f => f.url && !isImg(f));
+            const thumbs = imgs.slice(0, 4).map(f => `
+                <a href="${escapeHTML(f.url)}" target="_blank" rel="noopener" title="${escapeHTML(f.name)}">
+                    <img src="${escapeHTML(f.url)}" alt="${escapeHTML(f.name)}" loading="lazy" class="w-12 h-12 object-cover rounded-lg border border-slate-200">
+                </a>
+            `).join('');
+            const links = docs.slice(0, 3).map(f => `
+                <a href="${escapeHTML(f.url)}" target="_blank" rel="noopener" class="block truncate text-xs text-blue-600 hover:underline">📄 ${escapeHTML(f.name)}</a>
+            `).join('');
+            return `
+                <div class="mb-4 space-y-2">
+                    <div class="flex flex-wrap gap-1.5">${thumbs}${imgs.length > 4 ? `<span class="text-xs text-slate-400 self-center">+${imgs.length - 4}</span>` : ''}</div>
+                    ${links}
+                    <button type="button" onclick="quickUpload('${p.id}')" class="text-xs font-semibold text-blue-600 hover:underline">＋ Tải ảnh / bản vẽ (${files.length})</button>
+                </div>
+            `;
+        }
+
+        // ===== Chế độ cục bộ (localStorage) & lớp ghi/xóa dữ liệu thống nhất =====
+        function localSave() {
+            try {
+                localStorage.setItem(LOCAL_KEY, JSON.stringify({
+                    ...appData,
+                    brandLogo: customBrandLogo || ''
+                }));
+            } catch (e) {
+                console.warn(e);
+            }
+        }
+
         function localLoad() {
             try {
                 const p = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null');
                 if (p && ['employees', 'projects', 'tasks'].every(k => Array.isArray(p[k]))) {
-                    return { employees: p.employees.map(normEmployee), projects: p.projects.map(normProject), tasks: p.tasks.map(normTask) };
+                    if (isSafeImageSrc(p.brandLogo)) customBrandLogo = p.brandLogo;
+                    return {
+                        employees: p.employees.map(normEmployee),
+                        projects: p.projects.map(normProject),
+                        tasks: p.tasks.map(normTask)
+                    };
                 }
-            } catch (e) { console.warn(e); }
+            } catch (e) {
+                console.warn(e);
+            }
             return null;
         }
+
         function localApply(op, ref, data, merge) {
+            if (!ref || !ref.col) return;
+            if (ref.col === 'settings') return;
             const list = appData[ref.col];
             if (!Array.isArray(list)) return;
             const i = list.findIndex(x => x.id === ref.id);
-            if (op === 'delete') { if (i >= 0) list.splice(i, 1); return; }
+            if (op === 'delete') {
+                if (i >= 0) list.splice(i, 1);
+                return;
+            }
             const item = NORMS[ref.col]({ ...(merge && i >= 0 ? list[i] : {}), ...data, id: ref.id });
-            if (i >= 0) list[i] = item; else list.push(item);
+            if (i >= 0) list[i] = item;
+            else list.push(item);
         }
+
         function startLocalMode(text) {
             useLocal = true;
             currentUser = { local: true };
-            const done = () => { localSave(); scheduleRefresh(); };
-            setDoc = async (ref, data, opts) => { localApply('set', ref, data, opts && opts.merge); done(); };
-            deleteDoc = async ref => { localApply('delete', ref); done(); };
-            writeBatch = () => { const ops = []; return { set: (r, d, o) => { ops.push(['set', r, d, o && o.merge]); }, delete: r => { ops.push(['delete', r]); }, commit: async () => { ops.forEach(o => localApply(...o)); done(); } }; };
             appData = localLoad() || getSampleData();
+            applyBrandLogoUI();
             localSave();
             updateSyncBadge('local', text);
             refreshAllUI();
         }
-        async function loadFirebaseModules() {
-            const base = 'https://www.gstatic.com/firebasejs/11.6.1/';
-            const [a, au, fs, st] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js'), import(base + 'firebase-storage.js')]);
-            ({ initializeApp } = a);
-            ({ getAuth, signInAnonymously, signInWithCustomToken, GoogleAuthProvider, signInWithPopup, signOut } = au);
-            ({ getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot, collection, writeBatch, arrayUnion } = fs);
-            ({ getStorage, ref: sRef, uploadBytesResumable, getDownloadURL, deleteObject } = st);
+
+        async function dbSetDoc(ref, data, opts) {
+            if (useLocal) {
+                localApply('set', ref, data, opts && opts.merge);
+                localSave();
+                scheduleRefresh();
+                return;
+            }
+            return opts ? await setDoc(ref, data, opts) : await setDoc(ref, data);
         }
-        // Firestore giới hạn 500 thao tác/batch -> tự chia nhỏ
+
+        async function dbDeleteDoc(ref) {
+            if (useLocal) {
+                localApply('delete', ref);
+                localSave();
+                scheduleRefresh();
+                return;
+            }
+            return await deleteDoc(ref);
+        }
+
         function chunkedBatch() {
+            if (useLocal) {
+                const ops = [];
+                return {
+                    set: (ref, data, opts) => { ops.push(['set', ref, data, opts && opts.merge]); },
+                    delete: ref => { ops.push(['delete', ref]); },
+                    async commit() {
+                        ops.forEach(o => localApply(...o));
+                        localSave();
+                        scheduleRefresh();
+                    }
+                };
+            }
             const ops = [];
             return {
                 set: (ref, data, opts) => { ops.push(b => (opts ? b.set(ref, data, opts) : b.set(ref, data))); },
@@ -973,26 +1327,49 @@
                 }
             };
         }
+
+        async function loadFirebaseModules() {
+            const base = 'https://www.gstatic.com/firebasejs/11.6.1/';
+            const [a, au, fs, st] = await Promise.all([
+                import(base + 'firebase-app.js'),
+                import(base + 'firebase-auth.js'),
+                import(base + 'firebase-firestore.js'),
+                import(base + 'firebase-storage.js')
+            ]);
+            ({ initializeApp } = a);
+            ({ getAuth, signInAnonymously, signInWithCustomToken, GoogleAuthProvider, signInWithPopup, signOut } = au);
+            ({ getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot, collection, writeBatch, arrayUnion } = fs);
+            ({ getStorage, ref: sRef, uploadBytesResumable, getDownloadURL, deleteObject } = st);
+        }
+
         function downloadBlob(blob, filename) {
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
-            a.href = url; a.download = filename;
-            document.body.appendChild(a); a.click(); a.remove();
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
         }
+
         // Chống CSV/Excel formula injection
         function csvCell(v) {
             let t = String(v ?? '');
             if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
             return '"' + t.replace(/"/g, '""') + '"';
         }
+
         document.addEventListener('keydown', e => {
             if (e.key !== 'Escape') return;
-            const open = ['confirm-modal', 'task-modal', 'project-modal', 'employee-modal'].find(id => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); });
+            const open = ['confirm-modal', 'task-modal', 'project-modal', 'employee-modal'].find(id => {
+                const el = document.getElementById(id);
+                return el && !el.classList.contains('hidden');
+            });
             if (open) closeModal(open);
         });
 
-        // Dữ liệu mẫu phong phú bằng tiếng Việt (chỉ nạp duy nhất 1 lần khi chưa có cờ seeded: true)
+        // Dữ liệu mẫu phong phú bằng tiếng Việt
         function getSampleData() {
             const addDays = (days) => localDate(days);
 
@@ -1012,7 +1389,8 @@
                         startDate: addDays(-25),
                         endDate: addDays(15),
                         status: 'Đang thực hiện',
-                        color: '#2563eb'
+                        color: '#2563eb',
+                        files: []
                     },
                     {
                         id: 'proj-2',
@@ -1021,7 +1399,8 @@
                         startDate: addDays(-15),
                         endDate: addDays(30),
                         status: 'Đang thực hiện',
-                        color: '#10b981'
+                        color: '#10b981',
+                        files: []
                     },
                     {
                         id: 'proj-3',
@@ -1030,7 +1409,8 @@
                         startDate: addDays(-10),
                         endDate: addDays(8),
                         status: 'Đang thực hiện',
-                        color: '#8b5cf6'
+                        color: '#8b5cf6',
+                        files: []
                     },
                     {
                         id: 'proj-4',
@@ -1039,7 +1419,8 @@
                         startDate: addDays(-45),
                         endDate: addDays(-2),
                         status: 'Hoàn thành',
-                        color: '#06b6d4'
+                        color: '#06b6d4',
+                        files: []
                     }
                 ],
                 tasks: [
@@ -1163,15 +1544,6 @@
             };
         }
 
-        // Trạng thái ứng dụng đồng bộ từ Firestore
-        let appData = { employees: [], projects: [], tasks: [] };
-        let currentTab = 'dashboard';
-        let projectStatusFilter = 'ALL';
-        let taskViewMode = 'kanban'; // 'kanban' | 'list'
-        let projectChartInstance = null;
-        let employeeChartInstance = null;
-
-        // Các đường dẫn Firestore chuẩn theo quy tắc hệ thống
         function getPublicCollection(colName) {
             return collection(db, 'artifacts', appId, 'public', 'data', colName);
         }
@@ -1181,44 +1553,58 @@
             return doc(db, 'artifacts', appId, 'public', 'data', colName, docId);
         }
 
-        // Cập nhật trạng thái kết nối Cloud trên Header
         function updateSyncBadge(status, text) {
             const badge = document.getElementById('sync-status-badge');
             if (!badge) return;
             if (status === 'connected') {
                 badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70';
-                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>${text}</span>`;
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>${escapeHTML(text)}</span>`;
             } else if (status === 'local') {
                 badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200';
-                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span><span>${text}</span>`;
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span><span>${escapeHTML(text)}</span>`;
             } else if (status === 'error') {
                 badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200/70';
-                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span><span>${text}</span>`;
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span><span>${escapeHTML(text)}</span>`;
             } else {
                 badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/70';
-                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span><span>${text}</span>`;
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span><span>${escapeHTML(text)}</span>`;
             }
         }
 
-        // Khởi tạo Firebase Auth & Firestore
         async function initFirebaseAndData() {
+            applyBrandLogoUI();
             safeIcons();
-            if (!firebaseConfig) { startLocalMode('Chế độ cục bộ (lưu trên trình duyệt)'); return; }
-            try { await loadFirebaseModules(); } catch (err) {
+            if (!firebaseConfig) {
+                startLocalMode('Chế độ cục bộ (lưu trên trình duyệt)');
+                return;
+            }
+            try {
+                await loadFirebaseModules();
+            } catch (err) {
                 console.error('Không tải được thư viện Firebase:', err);
-                startLocalMode('Không tải được Cloud – chế độ cục bộ'); return;
+                startLocalMode('Không tải được Cloud – chế độ cục bộ');
+                return;
             }
             try {
                 app = initializeApp(firebaseConfig);
                 db = getFirestore(app);
                 auth = getAuth(app);
-                try { storage = getStorage(app); } catch (e) { console.warn(e); }
+                try {
+                    storage = getStorage(app);
+                } catch (e) {
+                    console.warn(e);
+                }
                 if (USE_GOOGLE_AUTH) {
                     await auth.authStateReady();
-                    if (!auth.currentUser) { showLogin(); return; }
+                    if (!auth.currentUser) {
+                        showLogin();
+                        return;
+                    }
                 } else if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
                     await signInWithCustomToken(auth, __initial_auth_token);
-                } else { await signInAnonymously(auth); }
+                } else {
+                    await signInAnonymously(auth);
+                }
                 await startCloud();
             } catch (err) {
                 console.error('Lỗi khởi tạo Firebase:', err);
@@ -1226,42 +1612,41 @@
                 startLocalMode('Lỗi kết nối Cloud – chế độ cục bộ');
             }
         }
+
         async function startCloud() {
             try {
                 currentUser = auth.currentUser;
                 if (!currentUser) throw new Error('Không xác thực được người dùng');
-                hideLogin(); updateUserUI();
-                if (!USE_GOOGLE_AUTH) { // dữ liệu mẫu chỉ nạp ở môi trường thử nghiệm, không nạp vào dự án thật
+                hideLogin();
+                updateUserUI();
+                if (!USE_GOOGLE_AUTH) {
                     const initSnap = await getDoc(getPublicDoc('settings', 'init'));
-                    if (!initSnap.exists() || initSnap.data()?.seeded !== true) await seedDatabaseWithSampleData();
+                    if (!initSnap.exists() || initSnap.data()?.seeded !== true) {
+                        await seedDatabaseWithSampleData();
+                    }
                 }
                 setupRealtimeListeners();
                 updateSyncBadge('connected', 'Đã đồng bộ Cloud');
             } catch (err) {
                 console.error(err);
-                if (err && err.code === 'permission-denied') { handleListenError(err); return; }
+                if (err && err.code === 'permission-denied') {
+                    handleListenError(err);
+                    return;
+                }
                 showToast('Không thể kết nối máy chủ – chuyển sang chế độ cục bộ.', 'error');
                 startLocalMode('Lỗi kết nối Cloud – chế độ cục bộ');
             }
         }
 
-        // Nạp dữ liệu mẫu và đánh dấu seeded: true
         async function seedDatabaseWithSampleData() {
             if (!currentUser) return;
             const sample = getSampleData();
             const batch = chunkedBatch();
 
-            sample.employees.forEach(emp => {
-                batch.set(getPublicDoc('employees', emp.id), emp);
-            });
-            sample.projects.forEach(proj => {
-                batch.set(getPublicDoc('projects', proj.id), proj);
-            });
-            sample.tasks.forEach(task => {
-                batch.set(getPublicDoc('tasks', task.id), task);
-            });
+            sample.employees.forEach(emp => batch.set(getPublicDoc('employees', emp.id), emp));
+            sample.projects.forEach(proj => batch.set(getPublicDoc('projects', proj.id), proj));
+            sample.tasks.forEach(task => batch.set(getPublicDoc('tasks', task.id), task));
 
-            // Đánh dấu đã khởi tạo dữ liệu mẫu để khi người dùng xóa hết & F5 sẽ KHÔNG tự nạp lại
             batch.set(getPublicDoc('settings', 'init'), {
                 seeded: true,
                 seededAt: new Date().toISOString()
@@ -1270,39 +1655,33 @@
             await batch.commit();
         }
 
-        // Xóa sạch toàn bộ dữ liệu (nhưng vẫn giữ seeded: true)
         async function clearAllDatabaseData() {
             if (!currentUser) return;
+            const filesToClean = appData.projects.flatMap(p => p.files || []);
             const batch = chunkedBatch();
 
-            appData.employees.forEach(emp => {
-                batch.delete(getPublicDoc('employees', emp.id));
-            });
-            appData.projects.forEach(proj => {
-                batch.delete(getPublicDoc('projects', proj.id));
-            });
-            appData.tasks.forEach(task => {
-                batch.delete(getPublicDoc('tasks', task.id));
-            });
+            appData.employees.forEach(emp => batch.delete(getPublicDoc('employees', emp.id)));
+            appData.projects.forEach(proj => batch.delete(getPublicDoc('projects', proj.id)));
+            appData.tasks.forEach(task => batch.delete(getPublicDoc('tasks', task.id)));
 
-            // Đảm bảo cờ seeded vẫn là true để F5 không bị khôi phục dữ liệu mẫu
             batch.set(getPublicDoc('settings', 'init'), {
                 seeded: true,
                 clearedAt: new Date().toISOString()
             }, { merge: true });
 
             await batch.commit();
+            filesToClean.forEach(deleteStoredFile);
         }
 
-        // Lắng nghe dữ liệu thời gian thực từ Firestore
         function setupRealtimeListeners() {
-            if (!currentUser) return;
+            if (!currentUser || useLocal) return;
 
             onSnapshot(getPublicCollection('employees'), (snapshot) => {
                 appData.employees = snapshot.docs.map(d => normEmployee({ ...d.data(), id: d.id }));
                 scheduleRefresh();
             }, (error) => {
-                console.error('Lỗi tải nhân viên:', error); handleListenError(error);
+                console.error('Lỗi tải nhân viên:', error);
+                handleListenError(error);
             });
 
             onSnapshot(getPublicCollection('projects'), (snapshot) => {
@@ -1318,11 +1697,19 @@
             }, (error) => {
                 console.error('Lỗi tải công việc:', error);
             });
+
+            onSnapshot(getPublicDoc('settings', 'branding'), (snap) => {
+                const val = snap.exists() ? asStr(snap.data()?.logoDataUrl) : '';
+                customBrandLogo = isSafeImageSrc(val) ? val : null;
+                applyBrandLogoUI();
+                safeIcons();
+            }, (error) => {
+                console.warn('Lỗi tải cấu hình logo:', error);
+            });
         }
 
         window.addEventListener('DOMContentLoaded', initFirebaseAndData);
 
-        // Tính toán tiến độ tự động của một dự án dựa trên các công việc thuộc dự án đó
         function calculateProjectProgress(projectId) {
             const projTasks = appData.tasks.filter(t => t.projectId === projectId);
             if (projTasks.length === 0) return 0;
@@ -1330,29 +1717,25 @@
             return Math.round(totalProgress / projTasks.length);
         }
 
-        // Cập nhật toàn bộ giao diện
         function refreshAllUI() {
             updateBadgesAndSidebar();
             populateFilterSelects();
-            
+
             if (currentTab === 'dashboard') renderDashboard();
             if (currentTab === 'projects') renderProjects();
             if (currentTab === 'tasks') renderTasks();
             if (currentTab === 'employees') renderEmployees();
-            
+
             safeIcons();
         }
 
-        // Chuyển đổi giữa các Tab
         function switchTab(tabName) {
             currentTab = tabName;
             lastChartSig = null;
-            
-            // Ẩn tất cả section
+
             document.querySelectorAll('.tab-content').forEach(sec => sec.classList.add('hidden'));
             document.getElementById(`tab-${tabName}`).classList.remove('hidden');
 
-            // Cập nhật trạng thái active của menu
             document.querySelectorAll('.nav-btn').forEach(btn => {
                 btn.classList.remove('bg-blue-50', 'text-blue-700');
                 btn.classList.add('text-slate-600', 'hover:bg-slate-100');
@@ -1363,7 +1746,6 @@
                 activeBtn.classList.add('bg-blue-50', 'text-blue-700');
             }
 
-            // Cập nhật tiêu đề Header
             const titles = {
                 dashboard: ['Tổng quan hệ thống', 'Theo dõi tiến độ dự án và hiệu suất làm việc của đội ngũ'],
                 projects: ['Quản lý Dự án', 'Khởi tạo, theo dõi tiến độ và phân bổ nguồn lực dự án'],
@@ -1373,7 +1755,6 @@
             document.getElementById('page-title').textContent = titles[tabName][0];
             document.getElementById('page-subtitle').textContent = titles[tabName][1];
 
-            // Đóng sidebar trên mobile
             const sidebar = document.getElementById('sidebar');
             if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
                 toggleSidebar();
@@ -1389,7 +1770,6 @@
             backdrop.classList.toggle('hidden');
         }
 
-        // Cập nhật số lượng badge & danh sách dự án nhanh ở Sidebar
         function updateBadgesAndSidebar() {
             document.getElementById('badge-projects').textContent = appData.projects.length;
             document.getElementById('badge-tasks').textContent = appData.tasks.length;
@@ -1397,7 +1777,7 @@
 
             const sidebarList = document.getElementById('sidebar-project-list');
             const activeProjects = appData.projects.filter(p => p.status !== 'Hoàn thành' && p.status !== 'Tạm dừng').slice(0, 5);
-            
+
             if (activeProjects.length === 0) {
                 sidebarList.innerHTML = `<p class="px-3 py-2 text-xs text-slate-400 italic">Chưa có dự án đang chạy</p>`;
                 return;
@@ -1406,7 +1786,7 @@
             sidebarList.innerHTML = activeProjects.map(p => {
                 const prog = calculateProjectProgress(p.id);
                 return `
-                    <button onclick="openProjectTasks('${p.id}')" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition-colors group">
+                    <button type="button" onclick="openProjectTasks('${p.id}')" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition-colors group">
                         <div class="flex items-center gap-2.5 truncate">
                             <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${p.color}"></span>
                             <span class="truncate group-hover:text-slate-900">${escapeHTML(p.name)}</span>
@@ -1417,7 +1797,6 @@
             }).join('');
         }
 
-        // Mở tab Công việc và lọc sẵn theo một Dự án cụ thể
         function openProjectTasks(projectId) {
             switchTab('tasks');
             document.getElementById('filter-task-project').value = projectId;
@@ -1432,9 +1811,9 @@
             const inProgressTasks = appData.tasks.filter(t => t.status === 'Đang thực hiện').length;
             const reviewTasks = appData.tasks.filter(t => t.status === 'Chờ duyệt').length;
             const doneTasks = appData.tasks.filter(t => t.status === 'Hoàn thành').length;
-            
+
             const todayStr = localDate();
-            const overdueTasks = appData.tasks.filter(t => t.status !== 'Hoàn thành' && t.deadline < todayStr).length;
+            const overdueTasks = appData.tasks.filter(t => t.status !== 'Hoàn thành' && t.deadline && t.deadline < todayStr).length;
             const completionRate = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
 
             document.getElementById('kpi-projects').textContent = totalProjects;
@@ -1446,7 +1825,6 @@
             document.getElementById('kpi-done-tasks').textContent = doneTasks;
             document.getElementById('kpi-completion-rate').textContent = `Tỷ lệ hoàn thành: ${completionRate}%`;
 
-            // Render Tóm tắt tình trạng dự án
             const summaryContainer = document.getElementById('dashboard-project-summary');
             if (appData.projects.length === 0) {
                 summaryContainer.innerHTML = `<p class="text-sm text-slate-400 text-center py-6">Chưa có dự án nào được tạo.</p>`;
@@ -1462,7 +1840,7 @@
                                     <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${p.color}"></span>
                                     <h4 class="font-semibold text-sm text-slate-900 truncate cursor-pointer hover:text-blue-600" onclick="openProjectTasks('${p.id}')">${escapeHTML(p.name)}</h4>
                                 </div>
-                                <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full ${getProjectStatusBadge(p.status)} shrink-0">${p.status}</span>
+                                <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full ${getProjectStatusBadge(p.status)} shrink-0">${escapeHTML(p.status)}</span>
                             </div>
                             <div class="flex items-center justify-between text-xs text-slate-500 mb-1.5">
                                 <span>Hoàn thành ${doneCount}/${taskCount} công việc</span>
@@ -1476,7 +1854,6 @@
                 }).join('');
             }
 
-            // Render Công việc cần chú ý (Ưu tiên cao hoặc sắp đến hạn)
             const urgentContainer = document.getElementById('dashboard-urgent-tasks');
             const urgentTasks = appData.tasks
                 .filter(t => t.status !== 'Hoàn thành')
@@ -1488,7 +1865,7 @@
             } else {
                 urgentContainer.innerHTML = urgentTasks.map(t => {
                     const emp = appData.employees.find(e => e.id === t.assigneeId);
-                    const isOverdue = t.deadline < todayStr;
+                    const isOverdue = Boolean(t.deadline && t.deadline < todayStr);
                     return `
                         <div onclick="openTaskModal('${t.id}')" class="p-3 rounded-xl border border-slate-100 hover:bg-slate-50 cursor-pointer transition-all flex items-start justify-between gap-3">
                             <div class="min-w-0">
@@ -1501,7 +1878,7 @@
                                     </span>
                                 </div>
                             </div>
-                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md shrink-0 ${getPriorityBadge(t.priority)}">${t.priority}</span>
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md shrink-0 ${getPriorityBadge(t.priority)}">${escapeHTML(t.priority)}</span>
                         </div>
                     `;
                 }).join('');
@@ -1510,13 +1887,15 @@
             renderCharts();
         }
 
-        // Vẽ biểu đồ bằng Chart.js
         function renderCharts() {
             if (typeof Chart === 'undefined') return;
-            const sig = JSON.stringify([appData.projects.map(p => [p.id, p.name, p.color, calculateProjectProgress(p.id)]), appData.employees.map(e => [e.id, e.name, appData.tasks.filter(t => t.assigneeId === e.id).map(t => t.status === 'Hoàn thành')])]);
+            const sig = JSON.stringify([
+                appData.projects.map(p => [p.id, p.name, p.color, calculateProjectProgress(p.id)]),
+                appData.employees.map(e => [e.id, e.name, appData.tasks.filter(t => t.assigneeId === e.id).map(t => t.status === 'Hoàn thành')])
+            ]);
             if (sig === lastChartSig && projectChartInstance && employeeChartInstance) return;
             lastChartSig = sig;
-            // 1. Biểu đồ Tiến độ Dự án
+
             const ctxProj = document.getElementById('projectProgressChart').getContext('2d');
             if (projectChartInstance) projectChartInstance.destroy();
 
@@ -1556,7 +1935,6 @@
                 }
             });
 
-            // 2. Biểu đồ Khối lượng công việc Nhân viên
             const ctxEmp = document.getElementById('employeeWorkloadChart').getContext('2d');
             if (employeeChartInstance) employeeChartInstance.destroy();
 
@@ -1626,7 +2004,7 @@
                         </div>
                         <h3 class="font-bold text-slate-800">Không tìm thấy dự án nào</h3>
                         <p class="text-sm text-slate-500 mt-1 mb-4">Hãy thử đổi bộ lọc hoặc tạo một dự án mới để bắt đầu.</p>
-                        <button onclick="openProjectModal()" class="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-xl hover:bg-blue-700">Tạo Dự án mới</button>
+                        <button type="button" onclick="openProjectModal()" class="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-xl hover:bg-blue-700">Tạo Dự án mới</button>
                     </div>
                 `;
                 safeIcons();
@@ -1637,8 +2015,7 @@
                 const progress = calculateProjectProgress(p.id);
                 const projTasks = appData.tasks.filter(t => t.projectId === p.id);
                 const doneTasks = projTasks.filter(t => t.status === 'Hoàn thành').length;
-                
-                // Lấy danh sách nhân viên tham gia dự án
+
                 const memberIds = [...new Set(projTasks.map(t => t.assigneeId))];
                 const members = memberIds.map(id => appData.employees.find(e => e.id === id)).filter(Boolean);
 
@@ -1647,12 +2024,12 @@
                         <div class="h-1.5 w-full" style="background-color: ${p.color}"></div>
                         <div class="p-5 flex-1 flex flex-col">
                             <div class="flex items-start justify-between gap-2 mb-2">
-                                <span class="text-xs font-semibold px-2.5 py-1 rounded-lg ${getProjectStatusBadge(p.status)}">${p.status}</span>
+                                <span class="text-xs font-semibold px-2.5 py-1 rounded-lg ${getProjectStatusBadge(p.status)}">${escapeHTML(p.status)}</span>
                                 <div class="flex items-center gap-1">
-                                    <button onclick="openProjectModal('${p.id}')" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Chỉnh sửa dự án">
+                                    <button type="button" onclick="openProjectModal('${p.id}')" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Chỉnh sửa dự án">
                                         <i data-lucide="edit-3" class="w-4 h-4"></i>
                                     </button>
-                                    <button onclick="confirmDeleteProject('${p.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors" title="Xóa dự án">
+                                    <button type="button" onclick="confirmDeleteProject('${p.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors" title="Xóa dự án">
                                         <i data-lucide="trash-2" class="w-4 h-4"></i>
                                     </button>
                                 </div>
@@ -1662,7 +2039,7 @@
                             <p class="text-xs text-slate-500 line-clamp-2 mb-4 flex-1">${escapeHTML(p.description || 'Chưa có mô tả chi tiết cho dự án này.')}</p>
 
                             ${projectFilesHtml(p)}
-                            <!-- Thanh tiến độ -->
+
                             <div class="mb-4">
                                 <div class="flex items-center justify-between text-xs mb-1.5">
                                     <span class="text-slate-500 font-medium">Tiến độ (${doneTasks}/${projTasks.length} việc)</span>
@@ -1673,7 +2050,6 @@
                                 </div>
                             </div>
 
-                            <!-- Chân thẻ: Thành viên & Thời hạn -->
                             <div class="pt-3.5 border-t border-slate-100 flex items-center justify-between">
                                 <div class="flex -space-x-2">
                                     ${members.length > 0 ? members.slice(0, 4).map(m => `
@@ -1690,7 +2066,7 @@
                                 </div>
                             </div>
                         </div>
-                        <button onclick="openProjectTasks('${p.id}')" class="w-full py-2.5 bg-slate-50 hover:bg-blue-50 text-xs font-semibold text-slate-600 hover:text-blue-700 border-t border-slate-100 transition-colors flex items-center justify-center gap-1.5">
+                        <button type="button" onclick="openProjectTasks('${p.id}')" class="w-full py-2.5 bg-slate-50 hover:bg-blue-50 text-xs font-semibold text-slate-600 hover:text-blue-700 border-t border-slate-100 transition-colors flex items-center justify-center gap-1.5">
                             <span>Xem bảng công việc dự án</span>
                             <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                         </button>
@@ -1732,10 +2108,10 @@
             const currentProj = projSelect.value;
             const currentEmp = empSelect.value;
 
-            projSelect.innerHTML = `<option value="ALL">📁 Tất cả Dự án</option>` + 
+            projSelect.innerHTML = `<option value="ALL">📁 Tất cả Dự án</option>` +
                 appData.projects.map(p => `<option value="${p.id}">${escapeHTML(p.name)}</option>`).join('');
-            
-            empSelect.innerHTML = `<option value="ALL">👤 Tất cả Nhân viên</option>` + 
+
+            empSelect.innerHTML = `<option value="ALL">👤 Tất cả Nhân viên</option>` +
                 appData.employees.map(e => `<option value="${e.id}">${escapeHTML(e.name)}</option>`).join('');
 
             if ([...projSelect.options].some(o => o.value === currentProj)) projSelect.value = currentProj;
@@ -1786,24 +2162,21 @@
                         colEl.innerHTML = colTasks.map(t => {
                             const proj = appData.projects.find(p => p.id === t.projectId);
                             const emp = appData.employees.find(e => e.id === t.assigneeId);
-                            const isOverdue = t.status !== 'Hoàn thành' && t.deadline < todayStr;
+                            const isOverdue = Boolean(t.status !== 'Hoàn thành' && t.deadline && t.deadline < todayStr);
                             const commentCount = (t.comments || []).length;
 
                             return `
                                 <div draggable="true" ondragstart="handleDragStart(event, '${t.id}')" ondragend="handleDragEnd(event)" onclick="openTaskModal('${t.id}')" class="kanban-card bg-white p-3.5 rounded-xl border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-blue-300 cursor-pointer space-y-2.5">
-                                    <!-- Nhãn Dự án & Ưu tiên -->
                                     <div class="flex items-center justify-between gap-2">
                                         <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md truncate max-w-[160px]">
                                             <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${proj ? proj.color : '#94a3b8'}"></span>
                                             <span class="truncate">${proj ? escapeHTML(proj.name) : 'Không rõ dự án'}</span>
                                         </span>
-                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 ${getPriorityBadge(t.priority)}">${t.priority}</span>
+                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 ${getPriorityBadge(t.priority)}">${escapeHTML(t.priority)}</span>
                                     </div>
 
-                                    <!-- Tiêu đề -->
                                     <h4 class="font-semibold text-sm text-slate-900 leading-snug">${escapeHTML(t.title)}</h4>
 
-                                    <!-- Thanh tiến độ nhỏ -->
                                     <div>
                                         <div class="flex justify-between text-[11px] text-slate-400 mb-1">
                                             <span>Tiến độ</span>
@@ -1814,7 +2187,6 @@
                                         </div>
                                     </div>
 
-                                    <!-- Chân thẻ: Người phụ trách, Hạn chót, Chuyển nhanh -->
                                     <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
                                         <div class="flex items-center gap-2">
                                             ${emp ? `
@@ -1839,7 +2211,6 @@
                     }
                 });
             } else {
-                // Chế độ xem Bảng Danh sách
                 const tbody = document.getElementById('tasks-table-body');
                 if (tasks.length === 0) {
                     tbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-slate-400 text-sm">Không tìm thấy công việc phù hợp với bộ lọc.</td></tr>`;
@@ -1847,7 +2218,7 @@
                     tbody.innerHTML = tasks.map(t => {
                         const proj = appData.projects.find(p => p.id === t.projectId);
                         const emp = appData.employees.find(e => e.id === t.assigneeId);
-                        const isOverdue = t.status !== 'Hoàn thành' && t.deadline < todayStr;
+                        const isOverdue = Boolean(t.status !== 'Hoàn thành' && t.deadline && t.deadline < todayStr);
 
                         return `
                             <tr class="hover:bg-slate-50/80 transition-colors">
@@ -1870,7 +2241,7 @@
                                     ` : '-'}
                                 </td>
                                 <td class="py-3 px-4">
-                                    <span class="text-xs font-semibold px-2.5 py-0.5 rounded-md ${getPriorityBadge(t.priority)}">${t.priority}</span>
+                                    <span class="text-xs font-semibold px-2.5 py-0.5 rounded-md ${getPriorityBadge(t.priority)}">${escapeHTML(t.priority)}</span>
                                 </td>
                                 <td class="py-3 px-4">
                                     <select onchange="quickChangeTaskStatus('${t.id}', this.value)" class="text-xs font-semibold px-2.5 py-1 rounded-lg border border-slate-200 bg-white focus:outline-none focus:border-blue-500">
@@ -1893,10 +2264,10 @@
                                 </td>
                                 <td class="py-3 px-4 text-right">
                                     <div class="inline-flex items-center gap-1">
-                                        <button onclick="openTaskModal('${t.id}')" class="p-1.5 text-slate-400 hover:text-blue-600 rounded-lg" title="Sửa">
+                                        <button type="button" onclick="openTaskModal('${t.id}')" class="p-1.5 text-slate-400 hover:text-blue-600 rounded-lg" title="Sửa">
                                             <i data-lucide="edit-3" class="w-4 h-4"></i>
                                         </button>
-                                        <button onclick="confirmDeleteTask('${t.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg" title="Xóa">
+                                        <button type="button" onclick="confirmDeleteTask('${t.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg" title="Xóa">
                                             <i data-lucide="trash-2" class="w-4 h-4"></i>
                                         </button>
                                     </div>
@@ -1909,14 +2280,11 @@
             safeIcons();
         }
 
-        // Kéo thả Kanban
-        let draggedTaskId = null;
-
         function handleDragStart(e, taskId) {
             draggedTaskId = taskId;
             e.target.classList.add('dragging');
             e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', taskId); // Firefox cần dòng này để bắt đầu kéo
+            e.dataTransfer.setData('text/plain', taskId);
         }
 
         function handleDragEnd(e) {
@@ -1957,7 +2325,7 @@
             else if (newStatus === 'Chờ duyệt' && newProgress === 100) newProgress = 90;
 
             try {
-                await setDoc(getPublicDoc('tasks', taskId), { status: newStatus, progress: newProgress }, { merge: true });
+                await dbSetDoc(getPublicDoc('tasks', taskId), { status: newStatus, progress: newProgress }, { merge: true });
                 showToast(`Đã chuyển "${task.title}" sang ${newStatus}`, 'success');
             } catch (err) {
                 console.error(err);
@@ -1994,10 +2362,10 @@
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-1">
-                                    <button onclick="openEmployeeModal('${emp.id}')" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg" title="Sửa">
+                                    <button type="button" onclick="openEmployeeModal('${emp.id}')" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg" title="Sửa">
                                         <i data-lucide="edit-3" class="w-4 h-4"></i>
                                     </button>
-                                    <button onclick="confirmDeleteEmployee('${emp.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg" title="Xóa">
+                                    <button type="button" onclick="confirmDeleteEmployee('${emp.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg" title="Xóa">
                                         <i data-lucide="trash-2" class="w-4 h-4"></i>
                                     </button>
                                 </div>
@@ -2035,7 +2403,7 @@
                                 </div>
                             </div>
 
-                            <button onclick="viewEmployeeTasks('${emp.id}')" class="w-full py-2 text-xs font-semibold text-slate-600 hover:text-blue-600 bg-slate-50 hover:bg-blue-50 rounded-xl transition-colors">
+                            <button type="button" onclick="viewEmployeeTasks('${emp.id}')" class="w-full py-2 text-xs font-semibold text-slate-600 hover:text-blue-600 bg-slate-50 hover:bg-blue-50 rounded-xl transition-colors">
                                 Xem danh sách việc được giao &rarr;
                             </button>
                         </div>
@@ -2054,12 +2422,14 @@
         // ==================== XỬ LÝ MODALS & CRUD ====================
         function openModal(id) {
             const el = document.getElementById(id);
+            if (!el) return;
             el.classList.remove('hidden');
             el.classList.add('flex');
         }
 
         function closeModal(id) {
             const el = document.getElementById(id);
+            if (!el) return;
             el.classList.add('hidden');
             el.classList.remove('flex');
         }
@@ -2069,7 +2439,9 @@
             const form = document.getElementById('project-form');
             form.reset();
             document.getElementById('project-id').value = '';
-            pendingFiles = []; existingFiles = []; removedFiles = [];
+            pendingFiles = [];
+            existingFiles = [];
+            removedFiles = [];
 
             if (projectId) {
                 const p = appData.projects.find(item => item.id === projectId);
@@ -2086,10 +2458,8 @@
                 if (radio) radio.checked = true;
             } else {
                 document.getElementById('project-modal-title').textContent = 'Tạo Dự án mới';
-                const today = localDate();
-                const nextMonth = localDate(30);
-                document.getElementById('project-start').value = today;
-                document.getElementById('project-end').value = nextMonth;
+                document.getElementById('project-start').value = localDate();
+                document.getElementById('project-end').value = localDate(30);
             }
             renderProjectFiles();
             openModal('project-modal');
@@ -2107,23 +2477,49 @@
             const status = document.getElementById('project-status').value;
             const colorRadio = document.querySelector('input[name="projColor"]:checked');
             const color = colorRadio ? colorRadio.value : '#2563eb';
-            if (!name) { showToast('Vui lòng nhập tên dự án!', 'error'); return; }
-            if (endDate < startDate) { showToast('Ngày kết thúc phải sau ngày bắt đầu!', 'error'); return; }
+
+            if (!name) {
+                showToast('Vui lòng nhập tên dự án!', 'error');
+                return;
+            }
+            if (endDate < startDate) {
+                showToast('Ngày kết thúc phải sau ngày bắt đầu!', 'error');
+                return;
+            }
 
             const projId = id || ('proj-' + Date.now());
-            const submitBtn = e.target.querySelector('button[type="submit"]'), btnText = submitBtn && submitBtn.textContent;
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            const btnText = submitBtn ? submitBtn.textContent : '';
             if (submitBtn) submitBtn.disabled = true;
+
             try {
                 const uploaded = await uploadPendingFiles(projId, pendingFiles);
-                const payload = { id: projId, name, description, startDate, endDate, status, color, files: [...existingFiles, ...uploaded] };
-                await setDoc(getPublicDoc('projects', projId), payload, { merge: true });
-                removedFiles.forEach(deleteStoredFile); removedFiles = [];
+                const payload = {
+                    id: projId,
+                    name,
+                    description,
+                    startDate,
+                    endDate,
+                    status,
+                    color,
+                    files: [...existingFiles, ...uploaded]
+                };
+                await dbSetDoc(getPublicDoc('projects', projId), payload, { merge: true });
+                removedFiles.forEach(deleteStoredFile);
+                removedFiles = [];
+                pendingFiles = [];
+                existingFiles = [];
                 closeModal('project-modal');
                 showToast(id ? 'Đã cập nhật thông tin dự án!' : 'Đã tạo dự án mới thành công!', 'success');
             } catch (err) {
                 console.error(err);
                 showToast('Lỗi khi lưu dự án!', 'error');
-            } finally { if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = btnText; } }
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = btnText;
+                }
+            }
         }
 
         function confirmDeleteProject(projectId) {
@@ -2162,7 +2558,6 @@
             form.reset();
             document.getElementById('task-id').value = '';
 
-            // Đổ danh sách Dự án & Nhân viên vào Select
             const projSelect = document.getElementById('task-project');
             projSelect.innerHTML = appData.projects.map(p => `<option value="${p.id}">${escapeHTML(p.name)}</option>`).join('');
 
@@ -2196,7 +2591,6 @@
                 updateProgressLabel(initProg);
                 document.getElementById('task-deadline').value = localDate(7);
 
-                // Nếu đang lọc theo dự án nào thì chọn sẵn dự án đó
                 const currentProjFilter = document.getElementById('filter-task-project').value;
                 if (currentProjFilter && currentProjFilter !== 'ALL') {
                     projSelect.value = currentProjFilter;
@@ -2237,7 +2631,10 @@
             let progress = Number(document.getElementById('task-progress').value);
             const description = document.getElementById('task-desc').value.trim();
 
-            if (!title) { showToast('Vui lòng nhập tiêu đề công việc!', 'error'); return; }
+            if (!title) {
+                showToast('Vui lòng nhập tiêu đề công việc!', 'error');
+                return;
+            }
             if (status === 'Hoàn thành') progress = 100;
             else if (progress === 100 && status !== 'Chờ duyệt') status = 'Hoàn thành';
 
@@ -2254,10 +2651,10 @@
                 progress,
                 description
             };
-            if (!existingTask) payload.comments = []; // không ghi đè bình luận của người khác khi sửa
+            if (!existingTask) payload.comments = [];
 
             try {
-                await setDoc(getPublicDoc('tasks', taskId), payload, { merge: true });
+                await dbSetDoc(getPublicDoc('tasks', taskId), payload, { merge: true });
                 closeModal('task-modal');
                 showToast(id ? 'Đã cập nhật công việc!' : 'Đã giao công việc mới thành công!', 'success');
             } catch (err) {
@@ -2294,12 +2691,13 @@
             const task = appData.tasks.find(t => t.id === taskId);
             if (!task) return;
 
-            const newComment = { author: 'Quản trị viên', text, time: formatDateTimeVN(new Date()) };
+            const authorName = (auth && auth.currentUser && (auth.currentUser.displayName || auth.currentUser.email)) || 'Quản trị viên';
+            const newComment = { author: authorName, text, time: formatDateTimeVN(new Date()) };
             const updatedComments = [...(task.comments || []), newComment];
 
             input.value = '';
             try {
-                await setDoc(getPublicDoc('tasks', taskId), { comments: useLocal ? updatedComments : arrayUnion(newComment) }, { merge: true });
+                await dbSetDoc(getPublicDoc('tasks', taskId), { comments: useLocal ? updatedComments : arrayUnion(newComment) }, { merge: true });
                 renderTaskComments({ ...task, comments: updatedComments });
             } catch (err) {
                 console.error(err);
@@ -2316,7 +2714,7 @@
                 async () => {
                     if (!currentUser) return;
                     try {
-                        await deleteDoc(getPublicDoc('tasks', taskId));
+                        await dbDeleteDoc(getPublicDoc('tasks', taskId));
                         showToast('Đã xóa công việc.', 'info');
                     } catch (err) {
                         console.error(err);
@@ -2360,13 +2758,17 @@
             const email = document.getElementById('employee-email').value.trim();
             const colorRadio = document.querySelector('input[name="empColor"]:checked');
             const color = colorRadio ? colorRadio.value : 'bg-blue-600';
-            if (!name || !role) { showToast('Vui lòng nhập họ tên và chức vụ!', 'error'); return; }
+
+            if (!name || !role) {
+                showToast('Vui lòng nhập họ tên và chức vụ!', 'error');
+                return;
+            }
 
             const empId = id || ('emp-' + Date.now());
             const payload = { id: empId, name, role, dept, email, color };
 
             try {
-                await setDoc(getPublicDoc('employees', empId), payload, { merge: true });
+                await dbSetDoc(getPublicDoc('employees', empId), payload, { merge: true });
                 closeModal('employee-modal');
                 showToast(id ? 'Đã cập nhật thông tin nhân viên!' : 'Đã thêm nhân viên mới!', 'success');
             } catch (err) {
@@ -2446,7 +2848,6 @@
             );
         }
 
-        // Xuất báo cáo CSV (Hỗ trợ UTF-8 BOM để mở tiếng Việt chuẩn trong Excel)
         function exportCSV() {
             const headers = ['Mã CV', 'Tiêu đề công việc', 'Dự án', 'Nhân viên phụ trách', 'Chức vụ', 'Trạng thái', 'Mức ưu tiên', 'Tiến độ (%)', 'Hạn chót'];
             const rows = appData.tasks.map(t => {
@@ -2460,14 +2861,16 @@
             showToast('Đã xuất báo cáo CSV thành công!', 'success');
         }
 
-        // Xuất sao lưu JSON
         function exportJSON() {
-            const jsonStr = JSON.stringify(appData, null, 2);
+            const payload = {
+                ...appData,
+                brandLogo: customBrandLogo || ''
+            };
+            const jsonStr = JSON.stringify(payload, null, 2);
             downloadBlob(new Blob([jsonStr], { type: 'application/json' }), `TaskFlow_Backup_${localDate()}.json`);
             showToast('Đã tải xuống bản sao lưu JSON!', 'success');
         }
 
-        // Nhập dữ liệu từ file sao lưu JSON
         function importJSON(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -2484,6 +2887,8 @@
                     const impEmp = parsed.employees.filter(x => x && typeof x === 'object').map(normEmployee);
                     const impProj = parsed.projects.filter(x => x && typeof x === 'object').map(normProject);
                     const impTask = parsed.tasks.filter(x => x && typeof x === 'object').map(normTask);
+                    const impLogo = isSafeImageSrc(parsed.brandLogo) ? parsed.brandLogo : null;
+
                     openConfirmDialog(
                         'Nhập dữ liệu từ file JSON?',
                         `Dữ liệu hiện tại sẽ được thay thế bằng ${impProj.length} dự án, ${impTask.length} công việc và ${impEmp.length} nhân viên từ file sao lưu.`,
@@ -2497,6 +2902,9 @@
                                 impTask.forEach(task => batch.set(getPublicDoc('tasks', task.id), task));
                                 batch.set(getPublicDoc('settings', 'init'), { seeded: true }, { merge: true });
                                 await batch.commit();
+                                if (impLogo !== null) {
+                                    await persistBrandLogoValue(impLogo);
+                                }
                                 showToast('Đã nhập dữ liệu từ file JSON thành công!', 'success');
                             } catch (err) {
                                 console.error(err);
@@ -2513,47 +2921,58 @@
             reader.readAsText(file);
         }
 
-        // Gắn các hàm vào window để tương thích với thuộc tính onclick trong HTML
-        window.toggleSidebar = toggleSidebar;
-        window.switchTab = switchTab;
-        window.openProjectTasks = openProjectTasks;
-        window.filterProjectsByStatus = filterProjectsByStatus;
-        window.setTaskViewMode = setTaskViewMode;
-        window.renderTasks = renderTasks;
-        window.resetTaskFilters = resetTaskFilters;
-        window.handleDragStart = handleDragStart;
-        window.handleDragEnd = handleDragEnd;
-        window.handleDragOver = handleDragOver;
-        window.handleDragLeave = handleDragLeave;
-        window.handleDrop = handleDrop;
-        window.quickChangeTaskStatus = quickChangeTaskStatus;
-        window.viewEmployeeTasks = viewEmployeeTasks;
-        window.openModal = openModal;
-        window.closeModal = closeModal;
-        window.openProjectModal = openProjectModal;
-        window.saveProject = saveProject;
-        window.confirmDeleteProject = confirmDeleteProject;
-        window.openTaskModal = openTaskModal;
-        window.updateProgressLabel = updateProgressLabel;
-        window.syncProgressWithStatus = syncProgressWithStatus;
-        window.saveTask = saveTask;
-        window.addTaskComment = addTaskComment;
-        window.confirmDeleteTask = confirmDeleteTask;
-        window.openEmployeeModal = openEmployeeModal;
-        window.saveEmployee = saveEmployee;
-        window.confirmDeleteEmployee = confirmDeleteEmployee;
-        window.openResetConfirmModal = openResetConfirmModal;
-        window.openClearAllConfirmModal = openClearAllConfirmModal;
-        window.exportCSV = exportCSV;
-        window.exportJSON = exportJSON;
-        window.importJSON = importJSON;
-        Object.assign(window, { googleSignIn, doSignOut, addPendingFiles, removePendingFile, removeExistingFile, quickUpload, handleQuickUpload });
+        // Gắn các hàm ra window để dùng với thuộc tính sự kiện trong HTML
+        Object.assign(window, {
+            toggleSidebar,
+            switchTab,
+            openProjectTasks,
+            filterProjectsByStatus,
+            setTaskViewMode,
+            renderTasks,
+            resetTaskFilters,
+            handleDragStart,
+            handleDragEnd,
+            handleDragOver,
+            handleDragLeave,
+            handleDrop,
+            quickChangeTaskStatus,
+            viewEmployeeTasks,
+            openModal,
+            closeModal,
+            openProjectModal,
+            saveProject,
+            confirmDeleteProject,
+            openTaskModal,
+            updateProgressLabel,
+            syncProgressWithStatus,
+            saveTask,
+            addTaskComment,
+            confirmDeleteTask,
+            openEmployeeModal,
+            saveEmployee,
+            confirmDeleteEmployee,
+            openResetConfirmModal,
+            openClearAllConfirmModal,
+            exportCSV,
+            exportJSON,
+            importJSON,
+            googleSignIn,
+            doSignOut,
+            addPendingFiles,
+            removePendingFile,
+            removeExistingFile,
+            quickUpload,
+            handleQuickUpload,
+            triggerBrandLogoUpload,
+            handleBrandLogoUpload,
+            resetBrandLogo
+        });
 
         // ==================== CÁC HÀM TIỆN ÍCH ====================
         function showToast(message, type = 'info') {
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
-            
+
             const colors = {
                 success: 'bg-emerald-600 text-white',
                 error: 'bg-rose-600 text-white',
@@ -2562,7 +2981,7 @@
 
             toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-sm font-medium transform transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
             toast.innerHTML = `<span>${escapeHTML(message)}</span>`;
-            
+
             container.appendChild(toast);
             requestAnimationFrame(() => {
                 toast.classList.remove('translate-y-2', 'opacity-0');
@@ -2583,13 +3002,17 @@
 
         function formatDateVN(dateStr) {
             if (!dateStr) return '-';
-            const [y, m, d] = dateStr.split('-');
+            const parts = String(dateStr).split('-');
+            if (parts.length !== 3) return escapeHTML(String(dateStr));
+            const [y, m, d] = parts;
             return `${d}/${m}/${y}`;
         }
 
         function formatDateShort(dateStr) {
             if (!dateStr) return '-';
-            const [y, m, d] = dateStr.split('-');
+            const parts = String(dateStr).split('-');
+            if (parts.length !== 3) return escapeHTML(String(dateStr));
+            const [, m, d] = parts;
             return `${d}/${m}`;
         }
 
