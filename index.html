@@ -224,6 +224,10 @@
 
                 <!-- Nút hành động nhanh -->
                 <div class="flex items-center gap-2">
+                    <button type="button" onclick="syncFromAppsScript(true)" title="Tải dữ liệu mới nhất từ Google Sheet" aria-label="Tải dữ liệu mới nhất từ Google Sheet" class="flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-all shadow-2xs">
+                        <i data-lucide="refresh-cw" class="w-4 h-4 text-emerald-600"></i>
+                        <span class="hidden md:inline">Đồng bộ</span>
+                    </button>
                     <button type="button" onclick="openProjectModal()" class="flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-all shadow-2xs">
                         <i data-lucide="folder-plus" class="w-4 h-4 text-blue-600"></i>
                         <span class="hidden sm:inline">Dự án mới</span>
@@ -772,15 +776,17 @@
         </div>
     </div>
 
-    <!-- ==================== LOGIC JAVASCRIPT & FIREBASE ==================== -->
+    <!-- ==================== LOGIC JAVASCRIPT, APPS SCRIPT & FIREBASE ==================== -->
     <script type="module">
-        // SDK Firebase được nạp động để ứng dụng vẫn chạy được khi chưa cấu hình hoặc ngoại tuyến
+        // URL Web App Google Apps Script để đồng bộ trạng thái qua Google Sheet & tải file lên Google Drive
+        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwxGXBElfFoVJ48CUCx7Euj5dwzn2UqVbFxJVDGlvdRt8FibK81zHTvog_GLkrFcOlD-w/exec';
+
+        // SDK Firebase được nạp động khi có cấu hình Firebase
         let initializeApp, getAuth, signInAnonymously, signInWithCustomToken;
         let getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot, collection, writeBatch, arrayUnion, GoogleAuthProvider, signInWithPopup, signOut, getStorage, sRef, uploadBytesResumable, getDownloadURL, deleteObject;
 
-        // Cấu hình Firebase từ môi trường hoặc người dùng
+        // Cấu hình Firebase từ môi trường hoặc người dùng (mặc định để trống vì dùng Google Apps Script)
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'taskflow-vn-default';
-        // >>> DÁN CẤU HÌNH FIREBASE CỦA BẠN VÀO ĐÂY (Project settings > Your apps > Web app) <<<
         const MY_FIREBASE_CONFIG = { apiKey: '', authDomain: '', projectId: '', storageBucket: '', messagingSenderId: '', appId: '' };
         const USE_GOOGLE_AUTH = typeof __firebase_config === 'undefined';
         const firebaseConfig = !USE_GOOGLE_AUTH ? JSON.parse(__firebase_config) : (MY_FIREBASE_CONFIG.apiKey ? MY_FIREBASE_CONFIG : null);
@@ -802,6 +808,8 @@
         const MAX_LOGO_MB = 2;
 
         let useLocal = false;
+        let useAppsScript = false;
+        let appsScriptSaveQueue = Promise.resolve();
         let lastChartSig = null;
         let refreshQueued = false;
         let deniedShown = false;
@@ -918,6 +926,19 @@
             };
         }
 
+        function normalizeBundle(raw) {
+            if (!raw || typeof raw !== 'object') return null;
+            const hasArrays = ['employees', 'projects', 'tasks'].every(k => Array.isArray(raw[k]));
+            if (!hasArrays) return null;
+            return {
+                employees: raw.employees.filter(x => x && typeof x === 'object').map(normEmployee),
+                projects: raw.projects.filter(x => x && typeof x === 'object').map(normProject),
+                tasks: raw.tasks.filter(x => x && typeof x === 'object').map(normTask),
+                brandLogo: isSafeImageSrc(raw.brandLogo) ? raw.brandLogo : null,
+                seeded: Boolean(raw.seeded)
+            };
+        }
+
         const NORMS = { employees: normEmployee, projects: normProject, tasks: normTask };
 
         // ===== Logo thương hiệu tùy chỉnh =====
@@ -985,6 +1006,7 @@
             applyBrandLogoUI();
             if (useLocal) {
                 localSave();
+                if (useAppsScript) await saveToAppsScript();
                 return;
             }
             if (!currentUser) {
@@ -1033,7 +1055,195 @@
             showToast('Đã khôi phục logo mặc định!', 'info');
         }
 
-        // ===== Đăng nhập Google =====
+        // ===== Google Apps Script (Google Sheet + Google Drive) =====
+        function hasAppsScript() {
+            return /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(String(APPS_SCRIPT_URL || '').trim());
+        }
+
+        async function postToAppsScript(payload) {
+            const resp = await fetch(APPS_SCRIPT_URL.trim(), {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(payload)
+            });
+            if (!resp.ok) {
+                throw new Error(`HTTP ${resp.status}`);
+            }
+            const json = await resp.json();
+            if (!json || json.ok === false) {
+                throw new Error((json && json.error) || 'Apps Script error');
+            }
+            return json;
+        }
+
+        function buildAppsScriptState() {
+            return {
+                employees: appData.employees,
+                projects: appData.projects,
+                tasks: appData.tasks,
+                brandLogo: customBrandLogo || '',
+                seeded: true
+            };
+        }
+
+        function saveToAppsScript() {
+            if (!useAppsScript || !hasAppsScript()) return Promise.resolve();
+            appsScriptSaveQueue = appsScriptSaveQueue.then(async () => {
+                try {
+                    updateSyncBadge('syncing', 'Đang lưu Google Sheet...');
+                    await postToAppsScript({
+                        action: 'saveState',
+                        data: buildAppsScriptState()
+                    });
+                    updateSyncBadge('connected', 'Đã đồng bộ Google Sheet');
+                } catch (err) {
+                    console.error('Lỗi lưu Google Apps Script:', err);
+                    updateSyncBadge('error', 'Lỗi lưu Google Sheet');
+                    showToast('Không lưu được lên Google Sheet, đã lưu tạm trên trình duyệt.', 'error');
+                }
+            });
+            return appsScriptSaveQueue;
+        }
+
+        async function fetchAppsScriptState() {
+            const url = new URL(APPS_SCRIPT_URL.trim());
+            url.searchParams.set('_t', String(Date.now()));
+            const resp = await fetch(url.toString(), { method: 'GET', cache: 'no-store' });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const json = await resp.json();
+            if (!json || json.ok === false) {
+                throw new Error((json && json.error) || 'Apps Script GET failed');
+            }
+            return json.data;
+        }
+
+        async function syncFromAppsScript(notify = false) {
+            if (!hasAppsScript()) {
+                if (notify) showToast('Chưa cấu hình URL Google Apps Script.', 'info');
+                return;
+            }
+            try {
+                if (notify) updateSyncBadge('syncing', 'Đang đồng bộ...');
+                const remote = await fetchAppsScriptState();
+                const parsed = normalizeBundle(remote);
+                if (parsed) {
+                    appData = {
+                        employees: parsed.employees,
+                        projects: parsed.projects,
+                        tasks: parsed.tasks
+                    };
+                    customBrandLogo = parsed.brandLogo;
+                    applyBrandLogoUI();
+                    localSave();
+                    refreshAllUI();
+                } else if (!parsed && (!remote || typeof remote !== 'object')) {
+                    appData = getSampleData();
+                    applyBrandLogoUI();
+                    localSave();
+                    refreshAllUI();
+                    await saveToAppsScript();
+                }
+                updateSyncBadge('connected', 'Đã đồng bộ Google Sheet');
+                if (notify) showToast('Đã đồng bộ dữ liệu từ Google Sheet!', 'success');
+            } catch (err) {
+                console.error('Lỗi tải dữ liệu từ Apps Script:', err);
+                if (!useLocal) {
+                    startLocalMode('Ngoại tuyến – chế độ cục bộ');
+                } else {
+                    updateSyncBadge('error', 'Không kết nối được Sheet');
+                }
+                if (notify) showToast('Không tải được dữ liệu từ Google Sheet!', 'error');
+            }
+        }
+
+        async function startAppsScriptMode() {
+            useLocal = true;
+            useAppsScript = true;
+            currentUser = { appsScript: true };
+            const cached = localLoad();
+            if (cached) {
+                appData = cached;
+                applyBrandLogoUI();
+                refreshAllUI();
+            }
+            updateSyncBadge('syncing', 'Đang tải từ Google Sheet...');
+            try {
+                const remote = await fetchAppsScriptState();
+                const parsed = normalizeBundle(remote);
+                if (parsed) {
+                    appData = {
+                        employees: parsed.employees,
+                        projects: parsed.projects,
+                        tasks: parsed.tasks
+                    };
+                    customBrandLogo = parsed.brandLogo;
+                    applyBrandLogoUI();
+                    localSave();
+                    refreshAllUI();
+                    updateSyncBadge('connected', 'Đã đồng bộ Google Sheet');
+                    return;
+                }
+                if (!cached) {
+                    appData = getSampleData();
+                    applyBrandLogoUI();
+                    localSave();
+                    refreshAllUI();
+                    await saveToAppsScript();
+                }
+                updateSyncBadge('connected', 'Đã đồng bộ Google Sheet');
+            } catch (err) {
+                console.warn('Khởi tạo Google Apps Script gặp lỗi, dùng dữ liệu cục bộ:', err);
+                if (!cached) {
+                    appData = getSampleData();
+                    applyBrandLogoUI();
+                    localSave();
+                    refreshAllUI();
+                }
+                updateSyncBadge('error', 'Lỗi kết nối Sheet – dùng tạm máy');
+                showToast('Chưa lấy được dữ liệu từ Google Sheet, đang dùng bản lưu cục bộ.', 'info');
+            }
+        }
+
+        function fileToBase64Payload(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const raw = String(reader.result || '');
+                    const idx = raw.indexOf(',');
+                    resolve(idx >= 0 ? raw.slice(idx + 1) : raw);
+                };
+                reader.onerror = () => reject(reader.error || new Error('file-read-error'));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function uploadToGoogleDriveViaAppsScript(file, projId) {
+            const processed = await compressImage(file);
+            const base64 = await fileToBase64Payload(processed);
+            const safeName = `${projId}_${processed.name}`;
+            const res = await postToAppsScript({
+                action: 'uploadFile',
+                projectId: projId,
+                fileName: safeName,
+                mimeType: processed.type || 'application/octet-stream',
+                base64
+            });
+            const driveUrl = asStr(res.url);
+            if (!/^https:\/\//.test(driveUrl)) {
+                throw new Error('Google Drive không trả về đường dẫn hợp lệ');
+            }
+            return {
+                name: file.name,
+                path: asStr(res.id || ''),
+                url: driveUrl,
+                size: processed.size,
+                type: processed.type || file.type || '',
+                by: 'Google Drive',
+                at: localDate()
+            };
+        }
+
+        // ===== Đăng nhập Google (dùng khi chạy Firebase đa người dùng) =====
         function showLogin(msg, denied) {
             const o = document.getElementById('login-overlay');
             o.classList.remove('hidden');
@@ -1087,7 +1297,7 @@
             location.reload();
         }
 
-        // ===== Tải bản vẽ / hình ảnh lên Firebase Storage =====
+        // ===== Tải bản vẽ / hình ảnh (Google Drive qua Apps Script hoặc Firebase Storage) =====
         const fmtSize = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 
         function addPendingFiles(input) {
@@ -1148,12 +1358,23 @@
         async function uploadPendingFiles(projId, list) {
             const out = [];
             if (!list.length) return out;
+            const btn = document.querySelector('#project-form button[type="submit"]');
+
+            if (useAppsScript && hasAppsScript()) {
+                for (let i = 0; i < list.length; i++) {
+                    if (btn) btn.textContent = `Đang tải Drive ${i + 1}/${list.length}...`;
+                    const item = await uploadToGoogleDriveViaAppsScript(list[i], projId);
+                    out.push(item);
+                }
+                return out;
+            }
+
             if (useLocal || !storage) {
-                showToast('Cần cấu hình Firebase Storage để tải file lên.', 'error');
+                showToast('Chế độ cục bộ chưa có kho lưu trữ file; hãy dán link Drive vào mô tả dự án.', 'error');
                 throw new Error('no-storage');
             }
+
             const u = auth.currentUser;
-            const btn = document.querySelector('#project-form button[type="submit"]');
             for (let i = 0; i < list.length; i++) {
                 const f = await compressImage(list[i]);
                 const path = `projects/${projId}/${Date.now()}_${i}_${f.name.replace(/[^\w.\-]+/g, '_')}`;
@@ -1193,11 +1414,23 @@
         async function handleQuickUpload(input) {
             const files = [...input.files].filter(f => f.size <= MAX_FILE_MB * 1048576 || (showToast(`"${f.name}" vượt quá ${MAX_FILE_MB} MB`, 'error'), false));
             input.value = '';
-            if (!quickTarget || !files.length) return;
+            const targetId = quickTarget;
+            quickTarget = null;
+            if (!targetId || !files.length) return;
             try {
-                showToast('Đang tải lên...', 'info');
-                const up = await uploadPendingFiles(quickTarget, files);
-                await dbSetDoc(getPublicDoc('projects', quickTarget), { files: arrayUnion(...up) }, { merge: true });
+                showToast('Đang tải file lên...', 'info');
+                const up = await uploadPendingFiles(targetId, files);
+                if (useLocal) {
+                    const p = appData.projects.find(item => item.id === targetId);
+                    if (p) {
+                        p.files = [...(p.files || []), ...up];
+                        localSave();
+                        scheduleRefresh();
+                    }
+                    if (useAppsScript) await saveToAppsScript();
+                } else {
+                    await dbSetDoc(getPublicDoc('projects', targetId), { files: arrayUnion(...up) }, { merge: true });
+                }
                 showToast(`Đã tải lên ${up.length} file`, 'success');
             } catch (e) {
                 console.error(e);
@@ -1227,7 +1460,7 @@
             `;
         }
 
-        // ===== Chế độ cục bộ (localStorage) & lớp ghi/xóa dữ liệu thống nhất =====
+        // ===== Lưu trữ cục bộ (localStorage) & lớp ghi/xóa dữ liệu thống nhất =====
         function localSave() {
             try {
                 localStorage.setItem(LOCAL_KEY, JSON.stringify({
@@ -1242,12 +1475,13 @@
         function localLoad() {
             try {
                 const p = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null');
-                if (p && ['employees', 'projects', 'tasks'].every(k => Array.isArray(p[k]))) {
-                    if (isSafeImageSrc(p.brandLogo)) customBrandLogo = p.brandLogo;
+                const parsed = normalizeBundle(p);
+                if (parsed) {
+                    customBrandLogo = parsed.brandLogo;
                     return {
-                        employees: p.employees.map(normEmployee),
-                        projects: p.projects.map(normProject),
-                        tasks: p.tasks.map(normTask)
+                        employees: parsed.employees,
+                        projects: parsed.projects,
+                        tasks: parsed.tasks
                     };
                 }
             } catch (e) {
@@ -1286,6 +1520,7 @@
                 localApply('set', ref, data, opts && opts.merge);
                 localSave();
                 scheduleRefresh();
+                if (useAppsScript) await saveToAppsScript();
                 return;
             }
             return opts ? await setDoc(ref, data, opts) : await setDoc(ref, data);
@@ -1296,6 +1531,7 @@
                 localApply('delete', ref);
                 localSave();
                 scheduleRefresh();
+                if (useAppsScript) await saveToAppsScript();
                 return;
             }
             return await deleteDoc(ref);
@@ -1311,6 +1547,7 @@
                         ops.forEach(o => localApply(...o));
                         localSave();
                         scheduleRefresh();
+                        if (useAppsScript) await saveToAppsScript();
                     }
                 };
             }
@@ -1571,20 +1808,32 @@
             }
         }
 
-        async function initFirebaseAndData() {
+        async function initAppData() {
             applyBrandLogoUI();
             safeIcons();
+
+            if (!firebaseConfig && hasAppsScript()) {
+                await startAppsScriptMode();
+                return;
+            }
+
             if (!firebaseConfig) {
                 startLocalMode('Chế độ cục bộ (lưu trên trình duyệt)');
                 return;
             }
+
             try {
                 await loadFirebaseModules();
             } catch (err) {
                 console.error('Không tải được thư viện Firebase:', err);
-                startLocalMode('Không tải được Cloud – chế độ cục bộ');
+                if (hasAppsScript()) {
+                    await startAppsScriptMode();
+                } else {
+                    startLocalMode('Không tải được Cloud – chế độ cục bộ');
+                }
                 return;
             }
+
             try {
                 app = initializeApp(firebaseConfig);
                 db = getFirestore(app);
@@ -1608,8 +1857,12 @@
                 await startCloud();
             } catch (err) {
                 console.error('Lỗi khởi tạo Firebase:', err);
-                showToast('Không thể kết nối máy chủ – chuyển sang chế độ cục bộ.', 'error');
-                startLocalMode('Lỗi kết nối Cloud – chế độ cục bộ');
+                if (hasAppsScript()) {
+                    await startAppsScriptMode();
+                } else {
+                    showToast('Không thể kết nối máy chủ – chuyển sang chế độ cục bộ.', 'error');
+                    startLocalMode('Lỗi kết nối Cloud – chế độ cục bộ');
+                }
             }
         }
 
@@ -1633,8 +1886,12 @@
                     handleListenError(err);
                     return;
                 }
-                showToast('Không thể kết nối máy chủ – chuyển sang chế độ cục bộ.', 'error');
-                startLocalMode('Lỗi kết nối Cloud – chế độ cục bộ');
+                if (hasAppsScript()) {
+                    await startAppsScriptMode();
+                } else {
+                    showToast('Không thể kết nối máy chủ – chuyển sang chế độ cục bộ.', 'error');
+                    startLocalMode('Lỗi kết nối Cloud – chế độ cục bộ');
+                }
             }
         }
 
@@ -1708,7 +1965,7 @@
             });
         }
 
-        window.addEventListener('DOMContentLoaded', initFirebaseAndData);
+        window.addEventListener('DOMContentLoaded', initAppData);
 
         function calculateProjectProgress(projectId) {
             const projTasks = appData.tasks.filter(t => t.projectId === projectId);
@@ -2691,7 +2948,7 @@
             const task = appData.tasks.find(t => t.id === taskId);
             if (!task) return;
 
-            const authorName = (auth && auth.currentUser && (auth.currentUser.displayName || auth.currentUser.email)) || 'Quản trị viên';
+            const authorName = (auth && auth.currentUser && (auth.currentUser.displayName || auth.currentUser.email)) || 'Thành viên nhóm';
             const newComment = { author: authorName, text, time: formatDateTimeVN(new Date()) };
             const updatedComments = [...(task.comments || []), newComment];
 
@@ -2879,15 +3136,16 @@
             reader.onload = async (e) => {
                 try {
                     const parsed = JSON.parse(e.target.result);
-                    if (!parsed || !Array.isArray(parsed.projects) || !Array.isArray(parsed.tasks) || !Array.isArray(parsed.employees)) {
+                    const normalized = normalizeBundle(parsed);
+                    if (!normalized) {
                         showToast('File JSON không đúng định dạng sao lưu của TaskFlow!', 'error');
                         return;
                     }
 
-                    const impEmp = parsed.employees.filter(x => x && typeof x === 'object').map(normEmployee);
-                    const impProj = parsed.projects.filter(x => x && typeof x === 'object').map(normProject);
-                    const impTask = parsed.tasks.filter(x => x && typeof x === 'object').map(normTask);
-                    const impLogo = isSafeImageSrc(parsed.brandLogo) ? parsed.brandLogo : null;
+                    const impEmp = normalized.employees;
+                    const impProj = normalized.projects;
+                    const impTask = normalized.tasks;
+                    const impLogo = normalized.brandLogo;
 
                     openConfirmDialog(
                         'Nhập dữ liệu từ file JSON?',
@@ -2965,7 +3223,8 @@
             handleQuickUpload,
             triggerBrandLogoUpload,
             handleBrandLogoUpload,
-            resetBrandLogo
+            resetBrandLogo,
+            syncFromAppsScript
         });
 
         // ==================== CÁC HÀM TIỆN ÍCH ====================
