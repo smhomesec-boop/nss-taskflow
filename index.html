@@ -422,7 +422,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1.5">Trạng thái</label>
-                            <select id="task-status" onchange="syncProgressWithStatus()" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
+                            <select id="task-status" onchange="handleTaskStatusChange()" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
                                 <option value="Cần làm">Cần làm</option>
                                 <option value="Đang thực hiện">Đang thực hiện</option>
                                 <option value="Hoàn thành">Hoàn thành</option>
@@ -454,12 +454,12 @@
                         <textarea id="task-desc" rows="3" placeholder="Ghi rõ các đầu mục cần làm, tài liệu tham khảo..." class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"></textarea>
                     </div>
 
-                    <!-- Ảnh chụp / Tải ảnh hoàn thành công việc -->
-                    <div class="bg-emerald-50/50 p-3.5 rounded-xl border border-emerald-200/80 space-y-2.5">
+                    <!-- Ảnh chụp / Tải ảnh tiến độ & hoàn thành công việc (chỉ khi Đang thực hiện hoặc Hoàn thành) -->
+                    <div id="task-photo-section" class="hidden bg-emerald-50/50 p-3.5 rounded-xl border border-emerald-200/80 space-y-2.5">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div>
-                                <label class="block text-xs font-semibold text-slate-800">Ảnh chụp / Tải ảnh hoàn thành công việc</label>
-                                <p class="text-[11px] text-slate-500">Chụp trực tiếp hoặc tải ảnh nghiệm thu bàn giao (tối đa 25 MB/ảnh)</p>
+                                <label id="task-photo-label" class="block text-xs font-semibold text-slate-800">Ảnh chụp / Tải ảnh tiến độ & hoàn thành công việc</label>
+                                <p id="task-photo-hint" class="text-[11px] text-slate-500">Chụp trực tiếp hoặc tải ảnh cập nhật tiến độ / nghiệm thu (tối đa 25 MB/ảnh)</p>
                             </div>
                             <div class="flex items-center gap-2">
                                 <button type="button" onclick="triggerTaskPhotoInput('task-photo-camera')" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 bg-white border border-emerald-200 rounded-lg hover:bg-emerald-50 transition-colors">
@@ -1178,6 +1178,36 @@
         function triggerTaskPhotoInput(inputId) {
             const input = document.getElementById(inputId);
             if (input) input.click();
+        }
+
+        function requiresTaskPhoto(status, isEditing) {
+            return Boolean(isEditing) && (status === 'Đang thực hiện' || status === 'Hoàn thành');
+        }
+
+        function syncTaskPhotoSectionVisibility() {
+            const section = document.getElementById('task-photo-section');
+            if (!section) return;
+            const isEditing = Boolean(document.getElementById('task-id').value);
+            const status = document.getElementById('task-status').value;
+            const visible = requiresTaskPhoto(status, isEditing);
+            section.classList.toggle('hidden', !visible);
+
+            const label = document.getElementById('task-photo-label');
+            const hint = document.getElementById('task-photo-hint');
+            if (label && hint) {
+                if (status === 'Hoàn thành') {
+                    label.textContent = 'Ảnh chụp / Tải ảnh hoàn thành công việc';
+                    hint.textContent = 'Chụp trực tiếp hoặc tải ảnh nghiệm thu bàn giao (tối đa 25 MB/ảnh)';
+                } else {
+                    label.textContent = 'Ảnh chụp / Tải ảnh cập nhật tiến độ công việc';
+                    hint.textContent = 'Chụp trực tiếp hoặc tải ảnh hiện trường đang thực hiện (tối đa 25 MB/ảnh)';
+                }
+            }
+        }
+
+        function handleTaskStatusChange() {
+            syncProgressWithStatus();
+            syncTaskPhotoSectionVisibility();
         }
 
         function addPendingTaskPhotos(input) {
@@ -2078,15 +2108,14 @@
                 renderTaskComments(t);
             } else {
                 document.getElementById('task-modal-title').textContent = 'Giao công việc mới';
-                document.getElementById('task-status').value = defaultStatus;
-                const initP = defaultStatus === 'Hoàn thành' ? 100 : (defaultStatus === 'Đang thực hiện' ? 20 : 0);
-                document.getElementById('task-progress').value = initP;
-                updateProgressLabel(initP);
+                document.getElementById('task-status').value = 'Cần làm';
+                updateProgressLabel(0);
                 document.getElementById('task-deadline').value = localDate(7);
                 const curProj = document.getElementById('filter-task-project').value;
                 if (curProj && curProj !== 'ALL') pSel.value = curProj;
                 commentsBox.classList.add('hidden');
             }
+            syncTaskPhotoSectionVisibility();
             renderTaskPhotosUI();
             openModal('task-modal');
         }
@@ -2134,7 +2163,19 @@
             if (btn) btn.disabled = true;
 
             try {
-                const uploadedPhotos = await uploadTaskPhotos(taskId, pendingTaskPhotos);
+                const isEditing = Boolean(id);
+                const totalPhotosAfterSave = existingTaskPhotos.length + pendingTaskPhotos.length;
+                if (requiresTaskPhoto(status, isEditing) && totalPhotosAfterSave === 0) {
+                    const msg = status === 'Hoàn thành'
+                        ? 'Vui lòng chụp hoặc tải ít nhất 1 ảnh hoàn thành trước khi lưu!'
+                        : 'Vui lòng chụp hoặc tải ít nhất 1 ảnh đang thực hiện trước khi lưu!';
+                    if (btn) { btn.disabled = false; btn.textContent = origText; }
+                    return showToast(msg, 'error');
+                }
+
+                const uploadedPhotos = requiresTaskPhoto(status, isEditing)
+                    ? await uploadTaskPhotos(taskId, pendingTaskPhotos)
+                    : [];
                 const payload = {
                     id: taskId,
                     title,
@@ -2145,7 +2186,7 @@
                     deadline: document.getElementById('task-deadline').value,
                     progress,
                     description: document.getElementById('task-desc').value.trim(),
-                    photos: [...existingTaskPhotos, ...uploadedPhotos]
+                    photos: requiresTaskPhoto(status, isEditing) ? [...existingTaskPhotos, ...uploadedPhotos] : []
                 };
                 if (!existing) payload.comments = [];
 
@@ -2447,7 +2488,7 @@
             toggleMobileSidebar, switchTab, openModal, closeModal,
             openProjectModal, saveProject, deleteProject, selectProjectColor,
             addPendingFiles, removePendingFile, removeExistingFile, quickUpload,
-            triggerTaskPhotoInput, addPendingTaskPhotos, removePendingTaskPhoto, removeExistingTaskPhoto,
+            triggerTaskPhotoInput, handleTaskStatusChange, addPendingTaskPhotos, removePendingTaskPhoto, removeExistingTaskPhoto,
             setTaskViewMode, filterTasksByProject, filterTasksByEmployee,
             openTaskModal, saveTask, deleteTask, addTaskComment,
             updateProgressLabel, syncProgressWithStatus,
