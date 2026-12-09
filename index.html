@@ -1867,7 +1867,7 @@
             const p = appData.projects.find(item => item.id === id);
             const taskCount = appData.tasks.filter(t => t.projectId === id).length;
             const msg = taskCount > 0 ? `Xóa dự án này cũng sẽ xóa ${taskCount} công việc thuộc dự án. Tiếp tục?` : 'Bạn có chắc chắn muốn xóa dự án này?';
-            if (!confirm(msg)) return;
+            if (!safeConfirm(msg)) return;
             try {
                 (p && p.files ? p.files : []).forEach(deleteStoredFile);
                 appData.tasks.filter(t => t.projectId === id).forEach(t => (t.photos || []).forEach(deleteStoredFile));
@@ -2150,7 +2150,27 @@
             e.preventDefault();
             const id = document.getElementById('task-id').value;
             const title = document.getElementById('task-title').value.trim();
-            if (!title) return;
+            const projectId = document.getElementById('task-project').value;
+            const assigneeId = document.getElementById('task-assignee').value;
+            const deadline = document.getElementById('task-deadline').value;
+
+            if (!title) {
+                document.getElementById('task-title').focus();
+                return showToast('Vui lòng nhập tiêu đề công việc!', 'error');
+            }
+            if (!projectId) {
+                document.getElementById('task-project').focus();
+                return showToast('Vui lòng chọn dự án cho công việc!', 'error');
+            }
+            if (!assigneeId) {
+                document.getElementById('task-assignee').focus();
+                return showToast('Vui lòng chọn nhân viên thực hiện!', 'error');
+            }
+            if (!deadline) {
+                document.getElementById('task-deadline').focus();
+                return showToast('Vui lòng chọn hạn chót (Deadline)!', 'error');
+            }
+
             let progress = Number(document.getElementById('task-progress').value);
             let status = document.getElementById('task-status').value;
             if (progress === 100 && status !== 'Hoàn thành') status = 'Hoàn thành';
@@ -2179,11 +2199,11 @@
                 const payload = {
                     id: taskId,
                     title,
-                    projectId: document.getElementById('task-project').value,
-                    assigneeId: document.getElementById('task-assignee').value,
+                    projectId,
+                    assigneeId,
                     status,
                     priority: document.getElementById('task-priority').value,
-                    deadline: document.getElementById('task-deadline').value,
+                    deadline,
                     progress,
                     description: document.getElementById('task-desc').value.trim(),
                     photos: requiresTaskPhoto(status, isEditing) ? [...existingTaskPhotos, ...uploadedPhotos] : []
@@ -2207,7 +2227,7 @@
         }
 
         async function deleteTask(id) {
-            if (!confirm('Xóa công việc này?')) return;
+            if (!safeConfirm('Xóa công việc này?')) return;
             try {
                 const t = appData.tasks.find(item => item.id === id);
                 (t && t.photos ? t.photos : []).forEach(deleteStoredFile);
@@ -2313,7 +2333,7 @@
 
         async function deleteEmployee(id) {
             const assigned = appData.tasks.filter(t => t.assigneeId === id).length;
-            if (assigned > 0 && !confirm(`Nhân viên này đang phụ trách ${assigned} công việc. Vẫn xóa?`)) return;
+            if (assigned > 0 && !safeConfirm(`Nhân viên này đang phụ trách ${assigned} công việc. Vẫn xóa?`)) return;
             try {
                 await dbDeleteDoc(getPublicDoc('employees', id));
                 showToast('Đã xóa nhân viên!', 'success');
@@ -2353,7 +2373,7 @@
             try {
                 const parsed = JSON.parse(await file.text());
                 if (!parsed || !Array.isArray(parsed.projects) || !Array.isArray(parsed.tasks)) throw new Error('Invalid format');
-                if (!confirm('Nhập dữ liệu từ file JSON sẽ ghi đè toàn bộ dữ liệu hiện tại. Tiếp tục?')) { input.value = ''; return; }
+                if (!safeConfirm('Nhập dữ liệu từ file JSON sẽ ghi đè toàn bộ dữ liệu hiện tại. Tiếp tục?')) { input.value = ''; return; }
                 await dbReplaceAll(parsed);
                 if (typeof parsed.brandLogo === 'string') {
                     const nextLogo = isSafeImageSrc(parsed.brandLogo) ? parsed.brandLogo : null;
@@ -2367,7 +2387,7 @@
         }
 
         async function resetSampleData() {
-            if (!confirm('Khôi phục lại dữ liệu mẫu ban đầu? Dữ liệu hiện tại sẽ được thay thế.')) return;
+            if (!safeConfirm('Khôi phục lại dữ liệu mẫu ban đầu? Dữ liệu hiện tại sẽ được thay thế.')) return;
             try {
                 await dbReplaceAll(SAMPLE_DATA);
                 customBrandLogo = null;
@@ -2378,7 +2398,7 @@
         }
 
         async function clearAllData() {
-            if (!confirm('Xóa toàn bộ dự án, công việc và nhân viên?')) return;
+            if (!safeConfirm('Xóa toàn bộ dự án, công việc và nhân viên?')) return;
             try {
                 await dbReplaceAll({ employees: [], projects: [], tasks: [] });
                 customBrandLogo = null;
