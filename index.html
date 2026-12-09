@@ -702,6 +702,14 @@
         // CẤU HÌNH GOOGLE APPS SCRIPT (GOOGLE SHEET & DRIVE)
         // ==========================================
         const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwFy3JhYs5Rb971P_d6Pl6pvZwVwbdxl2HNwB6CQN20ne6T2fEppbHdEosEq7Wl70w4HQ/exec';
+        const APPS_SCRIPT_TOKEN = 'DOI_MA_BI_MAT_NOI_BO_CUA_BAN';
+
+        function buildAppsScriptGetUrl() {
+            if (!APPS_SCRIPT_URL) return '';
+            if (!APPS_SCRIPT_TOKEN) return APPS_SCRIPT_URL;
+            const sep = APPS_SCRIPT_URL.includes('?') ? '&' : '?';
+            return `${APPS_SCRIPT_URL}${sep}token=${encodeURIComponent(APPS_SCRIPT_TOKEN)}`;
+        }
 
         // ==========================================
         // STATE & CLOUD STORAGE (FIREBASE + APPS SCRIPT FALLBACK)
@@ -907,6 +915,7 @@
                 if (showStatus) setSyncBadge('sheet', 'Đang lưu Google Sheet...');
                 const payload = {
                     action: 'saveState',
+                    token: APPS_SCRIPT_TOKEN || '',
                     data: {
                         employees: appData.employees,
                         projects: appData.projects,
@@ -940,7 +949,7 @@
         }
 
         async function loadFromAppsScript() {
-            const resp = await fetch(APPS_SCRIPT_URL, { method: 'GET' });
+            const resp = await fetch(buildAppsScriptGetUrl(), { method: 'GET' });
             const text = await resp.text();
             let json;
             try {
@@ -1193,6 +1202,7 @@
                         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                         body: JSON.stringify({
                             action: 'uploadFile',
+                            token: APPS_SCRIPT_TOKEN || '',
                             fileName: `${projectId}_${file.name}`,
                             mimeType: file.type || 'application/octet-stream',
                             base64
@@ -1246,6 +1256,7 @@
                         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                         body: JSON.stringify({
                             action: 'uploadFile',
+                            token: APPS_SCRIPT_TOKEN || '',
                             fileName: `${taskId}_nghiem_thu_${file.name}`,
                             mimeType: file.type || 'image/jpeg',
                             base64
