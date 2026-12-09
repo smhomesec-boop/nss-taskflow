@@ -481,7 +481,7 @@
 
                     <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
                         <button type="button" onclick="closeModal('task-modal')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Đóng</button>
-                        <button id="task-save-btn" type="submit" onclick="handleTaskSaveButtonClick(event)" class="px-5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm">Lưu Công việc</button>
+                        <button id="task-save-btn" type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm">Lưu Công việc</button>
                     </div>
                 </form>
 
@@ -551,7 +551,7 @@
         import { getStorage, ref as sRef, uploadBytesResumable, getDownloadURL, deleteObject } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
 
         // URL Web App Google Apps Script đồng bộ Google Sheet & Google Drive
-        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwFy3JhYs5Rb971P_d6Pl6pvZwVwbdxl2HNwB6CQN20ne6T2fEppbHdEosEq7Wl70w4HQ/exec';
+        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwxGXBElfFoVJ48CUCx7Euj5dwzn2UqVbFxJVDGlvdRt8FibK81zHTvog_GLkrFcOlD-w/exec';
 
         // Cấu hình Firebase tùy chọn (nếu để trống sẽ chạy qua Google Apps Script + localStorage)
         const firebaseConfig = window.__FIREBASE_CONFIG__ || {
@@ -2066,6 +2066,18 @@
             if (!taskId) return;
             const task = appData.tasks.find(t => t.id === taskId);
             if (!task || task.status === newStatus) return;
+
+            if (requiresTaskPhoto(newStatus, true) && (!task.photos || task.photos.length === 0)) {
+                openTaskModal(taskId);
+                const statusSelect = document.getElementById('task-status');
+                if (statusSelect) {
+                    statusSelect.value = newStatus;
+                    handleTaskStatusChange();
+                }
+                showToast(`Vui lòng chụp hoặc tải ít nhất 1 ảnh khi chuyển sang "${newStatus}"!`, 'error');
+                return;
+            }
+
             const nextProgress = newStatus === 'Hoàn thành' ? 100 : (newStatus === 'Cần làm' ? 0 : (task.progress === 100 || task.progress === 0 ? 50 : task.progress));
             try {
                 await dbSetDoc(getPublicDoc('tasks', taskId), { status: newStatus, progress: nextProgress }, { merge: true });
@@ -2155,16 +2167,6 @@
                 renderTaskComments(task);
                 showToast('Đã gửi ghi chú!', 'success');
             } catch (err) { console.error(err); showToast('Lỗi gửi ghi chú!', 'error'); }
-        }
-
-        function handleTaskSaveButtonClick(e) {
-            const form = document.getElementById('task-form');
-            if (!form) return;
-            if (typeof form.reportValidity === 'function' && !form.reportValidity()) {
-                return;
-            }
-            e.preventDefault();
-            saveTask(e);
         }
 
         async function saveTask(e) {
@@ -2531,7 +2533,7 @@
             addPendingFiles, removePendingFile, removeExistingFile, quickUpload,
             triggerTaskPhotoInput, handleTaskStatusChange, addPendingTaskPhotos, removePendingTaskPhoto, removeExistingTaskPhoto,
             setTaskViewMode, filterTasksByProject, filterTasksByEmployee,
-            openTaskModal, handleTaskSaveButtonClick, saveTask, deleteTask, addTaskComment,
+            openTaskModal, saveTask, deleteTask, addTaskComment,
             updateProgressLabel, syncProgressWithStatus,
             handleDragStart, handleDragEnd, handleDragOver, handleDragLeave, handleDrop,
             openEmployeeModal, saveEmployee, deleteEmployee,
