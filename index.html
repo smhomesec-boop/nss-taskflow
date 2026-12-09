@@ -869,10 +869,16 @@
         }
 
         function getPublicCol(name) {
+            if (!db) {
+                return { path: `artifacts/${appId}/public/data/${name}` };
+            }
             return collection(db, 'artifacts', appId, 'public', 'data', name);
         }
 
         function getPublicDoc(name, id) {
+            if (!db) {
+                return { path: `artifacts/${appId}/public/data/${name}/${id}` };
+            }
             return doc(db, 'artifacts', appId, 'public', 'data', name, id);
         }
 
