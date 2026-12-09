@@ -214,7 +214,7 @@
                         <h1 id="page-title" class="text-lg sm:text-xl font-bold text-slate-900">Tổng quan hệ thống</h1>
                         <div class="flex items-center gap-2">
                             <p id="page-subtitle" class="text-xs text-slate-500 hidden sm:block">Theo dõi tiến độ dự án và hiệu suất làm việc của đội ngũ</p>
-                            <span id="sync-status-badge" class="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                            <span id="sync-status-badge" title="Trạng thái kết nối dữ liệu" class="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 cursor-help">
                                 <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
                                 <span>Đang kết nối...</span>
                             </span>
@@ -779,7 +779,7 @@
     <!-- ==================== LOGIC JAVASCRIPT, APPS SCRIPT & FIREBASE ==================== -->
     <script type="module">
         // URL Web App Google Apps Script để đồng bộ trạng thái qua Google Sheet & tải file lên Google Drive
-        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwFy3JhYs5Rb971P_d6Pl6pvZwVwbdxl2HNwB6CQN20ne6T2fEppbHdEosEq7Wl70w4HQ/exec';
+        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwxGXBElfFoVJ48CUCx7Euj5dwzn2UqVbFxJVDGlvdRt8FibK81zHTvog_GLkrFcOlD-w/exec';
 
         // SDK Firebase được nạp động khi có cấu hình Firebase
         let initializeApp, getAuth, signInAnonymously, signInWithCustomToken;
@@ -1060,20 +1060,39 @@
             return /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(String(APPS_SCRIPT_URL || '').trim());
         }
 
+        function formatSyncError(err) {
+            const msg = String((err && err.message) || err || 'Lỗi kết nối');
+            return msg.length > 90 ? msg.slice(0, 87) + '...' : msg;
+        }
+
+        async function parseScriptJsonResponse(resp) {
+            const rawText = await resp.text();
+            if (!resp.ok) {
+                throw new Error(`HTTP ${resp.status}`);
+            }
+            let parsed;
+            try {
+                parsed = JSON.parse(rawText);
+            } catch (_) {
+                const trimmed = rawText.trim();
+                if (/<!doctype html>|<html/i.test(trimmed)) {
+                    throw new Error('Web App trả về HTML (kiểm tra quyền Anyone & bản Deploy)');
+                }
+                throw new Error('Phản hồi không phải JSON hợp lệ');
+            }
+            if (!parsed || parsed.ok === false) {
+                throw new Error((parsed && parsed.error) || 'Apps Script báo lỗi');
+            }
+            return parsed;
+        }
+
         async function postToAppsScript(payload) {
             const resp = await fetch(APPS_SCRIPT_URL.trim(), {
                 method: 'POST',
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                 body: JSON.stringify(payload)
             });
-            if (!resp.ok) {
-                throw new Error(`HTTP ${resp.status}`);
-            }
-            const json = await resp.json();
-            if (!json || json.ok === false) {
-                throw new Error((json && json.error) || 'Apps Script error');
-            }
-            return json;
+            return await parseScriptJsonResponse(resp);
         }
 
         function buildAppsScriptState() {
@@ -1098,8 +1117,9 @@
                     updateSyncBadge('connected', 'Đã đồng bộ Google Sheet');
                 } catch (err) {
                     console.error('Lỗi lưu Google Apps Script:', err);
-                    updateSyncBadge('error', 'Lỗi lưu Google Sheet');
-                    showToast('Không lưu được lên Google Sheet, đã lưu tạm trên trình duyệt.', 'error');
+                    const detail = formatSyncError(err);
+                    updateSyncBadge('error', `Lỗi Sheet: ${detail}`);
+                    showToast(`Không lưu được lên Google Sheet (${detail})`, 'error');
                 }
             });
             return appsScriptSaveQueue;
@@ -1109,11 +1129,7 @@
             const url = new URL(APPS_SCRIPT_URL.trim());
             url.searchParams.set('_t', String(Date.now()));
             const resp = await fetch(url.toString(), { method: 'GET', cache: 'no-store' });
-            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-            const json = await resp.json();
-            if (!json || json.ok === false) {
-                throw new Error((json && json.error) || 'Apps Script GET failed');
-            }
+            const json = await parseScriptJsonResponse(resp);
             return json.data;
         }
 
@@ -1147,12 +1163,13 @@
                 if (notify) showToast('Đã đồng bộ dữ liệu từ Google Sheet!', 'success');
             } catch (err) {
                 console.error('Lỗi tải dữ liệu từ Apps Script:', err);
+                const detail = formatSyncError(err);
                 if (!useLocal) {
                     startLocalMode('Ngoại tuyến – chế độ cục bộ');
                 } else {
-                    updateSyncBadge('error', 'Không kết nối được Sheet');
+                    updateSyncBadge('error', `Lỗi Sheet: ${detail}`);
                 }
-                if (notify) showToast('Không tải được dữ liệu từ Google Sheet!', 'error');
+                if (notify) showToast(`Không tải được từ Google Sheet: ${detail}`, 'error');
             }
         }
 
@@ -1193,14 +1210,15 @@
                 updateSyncBadge('connected', 'Đã đồng bộ Google Sheet');
             } catch (err) {
                 console.warn('Khởi tạo Google Apps Script gặp lỗi, dùng dữ liệu cục bộ:', err);
+                const detail = formatSyncError(err);
                 if (!cached) {
                     appData = getSampleData();
                     applyBrandLogoUI();
                     localSave();
                     refreshAllUI();
                 }
-                updateSyncBadge('error', 'Lỗi kết nối Sheet – dùng tạm máy');
-                showToast('Chưa lấy được dữ liệu từ Google Sheet, đang dùng bản lưu cục bộ.', 'info');
+                updateSyncBadge('error', `Lỗi Sheet: ${detail}`);
+                showToast(`Lỗi kết nối Sheet (${detail}) – đang dùng tạm máy.`, 'info');
             }
         }
 
@@ -1793,17 +1811,18 @@
         function updateSyncBadge(status, text) {
             const badge = document.getElementById('sync-status-badge');
             if (!badge) return;
+            badge.title = text;
             if (status === 'connected') {
-                badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70';
+                badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 cursor-help';
                 badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>${escapeHTML(text)}</span>`;
             } else if (status === 'local') {
-                badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200';
+                badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 cursor-help';
                 badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span><span>${escapeHTML(text)}</span>`;
             } else if (status === 'error') {
-                badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200/70';
+                badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200/70 cursor-help';
                 badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span><span>${escapeHTML(text)}</span>`;
             } else {
-                badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/70';
+                badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/70 cursor-help';
                 badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span><span>${escapeHTML(text)}</span>`;
             }
         }
