@@ -112,9 +112,9 @@
                     <i data-lucide="download" class="w-3.5 h-3.5"></i>
                     <span>Sao lưu</span>
                 </button>
-                <button onclick="exportCSV()" class="flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-600 bg-slate-50 hover:bg-slate-100 rounded-lg border border-slate-200/70 transition-colors">
-                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
-                    <span>Xuất CSV</span>
+                <button onclick="openProjectReportModal()" class="flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-medium text-blue-700 bg-blue-50/80 hover:bg-blue-100/80 rounded-lg border border-blue-200/70 transition-colors">
+                    <i data-lucide="file-bar-chart-2" class="w-3.5 h-3.5"></i>
+                    <span>Báo cáo DA</span>
                 </button>
             </div>
             <label class="flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:text-slate-700 hover:bg-slate-50 rounded-lg cursor-pointer transition-colors">
@@ -289,10 +289,16 @@
                                 <option value="Hoàn thành">Hoàn thành</option>
                             </select>
                         </div>
-                        <button onclick="openProjectModal()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs">
-                            <i data-lucide="folder-plus" class="w-4 h-4"></i>
-                            <span>Tạo Dự án mới</span>
-                        </button>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="openProjectReportModal()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl shadow-2xs">
+                                <i data-lucide="file-bar-chart-2" class="w-4 h-4 text-emerald-600"></i>
+                                <span>Xuất Báo cáo Dự án</span>
+                            </button>
+                            <button onclick="openProjectModal()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs">
+                                <i data-lucide="folder-plus" class="w-4 h-4"></i>
+                                <span>Tạo Dự án mới</span>
+                            </button>
+                        </div>
                     </div>
 
                     <div id="projects-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
@@ -684,6 +690,42 @@
         </div>
     </div>
 
+    <!-- MODAL: PROJECT DETAILED REPORT -->
+    <div id="report-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900">Xuất Báo cáo Chi tiết Dự án</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Tập hợp đầy đủ hạng mục Cần làm, Đang thực hiện và Hoàn thành</p>
+                </div>
+                <button onclick="closeModal('report-modal')" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 overflow-y-auto space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Chọn Dự án cần xuất báo cáo *</label>
+                    <select id="report-project-select" onchange="renderProjectReportPreview()" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"></select>
+                </div>
+
+                <!-- Summary Preview Card -->
+                <div id="report-preview-box" class="bg-slate-50 rounded-2xl border border-slate-200/80 p-4 space-y-3"></div>
+
+                <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2.5">
+                    <button type="button" onclick="closeModal('report-modal')" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Đóng</button>
+                    <button type="button" onclick="exportSingleProjectCSV()" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition-colors">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                        <span>Tải file Excel (CSV)</span>
+                    </button>
+                    <button type="button" onclick="exportSingleProjectHTML()" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs transition-colors">
+                        <i data-lucide="file-text" class="w-4 h-4"></i>
+                        <span>Tải Báo cáo Chi tiết (HTML / PDF)</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast Notification -->
     <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-200">
         <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-xs font-medium">
@@ -701,8 +743,8 @@
         // ==========================================
         // CẤU HÌNH GOOGLE APPS SCRIPT (GOOGLE SHEET & DRIVE)
         // ==========================================
-        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwFy3JhYs5Rb971P_d6Pl6pvZwVwbdxl2HNwB6CQN20ne6T2fEppbHdEosEq7Wl70w4HQ/exec';
-        const APPS_SCRIPT_TOKEN = '24102023';
+        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx-ggHO23V-vWvYMvFTBtRss2I2D16Jqtwh4G_vm06zrydKTC6INOuYCWEOBit8VJqX4g/exec';
+        const APPS_SCRIPT_TOKEN = 'DOI_MA_BI_MAT_NOI_BO_CUA_BAN';
 
         function buildAppsScriptGetUrl() {
             if (!APPS_SCRIPT_URL) return '';
@@ -1780,6 +1822,9 @@
                                     ${getStatusBadge(p.status)}
                                 </div>
                                 <div class="flex items-center gap-1">
+                                    <button onclick="openProjectReportModal('${p.id}')" title="Xuất báo cáo chi tiết dự án" class="p-1.5 text-slate-400 hover:text-emerald-600 rounded-lg hover:bg-emerald-50">
+                                        <i data-lucide="file-bar-chart-2" class="w-3.5 h-3.5"></i>
+                                    </button>
                                     <button onclick="openProjectModal('${p.id}')" title="Sửa dự án & tải bản vẽ" class="p-1.5 text-slate-400 hover:text-blue-600 rounded-lg hover:bg-slate-50">
                                         <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                                     </button>
@@ -2775,6 +2820,284 @@
             showToast('Đã xuất báo cáo CSV!');
         }
 
+        // ==========================================
+        // DETAILED PROJECT REPORT (TODO / IN PROGRESS / DONE)
+        // ==========================================
+        function getProjectReportBundle(projectId) {
+            const project = appData.projects.find(p => p.id === projectId);
+            if (!project) return null;
+            const manager = getEmployee(project.managerId);
+            const allTasks = appData.tasks.filter(t => t.projectId === projectId);
+            const todoTasks = allTasks.filter(t => t.status === 'Cần làm');
+            const inProgressTasks = allTasks.filter(t => t.status === 'Đang thực hiện');
+            const doneTasks = allTasks.filter(t => t.status === 'Hoàn thành');
+            const overdueTasks = allTasks.filter(isOverdue);
+            const avgProgress = getProjectProgress(projectId);
+
+            return {
+                project,
+                manager,
+                allTasks,
+                todoTasks,
+                inProgressTasks,
+                doneTasks,
+                overdueTasks,
+                avgProgress
+            };
+        }
+
+        function openProjectReportModal(projectId = null) {
+            if (appData.projects.length === 0) {
+                return showToast('Chưa có dự án nào để xuất báo cáo!', 'error');
+            }
+            const sel = document.getElementById('report-project-select');
+            sel.innerHTML = appData.projects.map(p => `<option value="${p.id}">${escapeHTML(p.name)}</option>`).join('');
+            if (projectId && appData.projects.some(p => p.id === projectId)) {
+                sel.value = projectId;
+            }
+            renderProjectReportPreview();
+            openModal('report-modal');
+        }
+
+        function renderProjectReportPreview() {
+            const projectId = document.getElementById('report-project-select').value;
+            const bundle = getProjectReportBundle(projectId);
+            const box = document.getElementById('report-preview-box');
+            if (!bundle || !box) return;
+
+            const { project, manager, allTasks, todoTasks, inProgressTasks, doneTasks, overdueTasks, avgProgress } = bundle;
+            box.innerHTML = `
+                <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-200/80">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full" style="background-color:${project.color}"></span>
+                            <h4 class="text-sm font-bold text-slate-900">${escapeHTML(project.name)}</h4>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-1">Quản lý dự án (PM): <strong class="text-slate-700">${escapeHTML(manager.name)}</strong> • Thời gian: ${formatDateVN(project.startDate)} → ${formatDateVN(project.endDate)}</p>
+                    </div>
+                    <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700">Tiến độ: ${avgProgress}%</span>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+                    <div class="bg-white p-2.5 rounded-xl border border-slate-200/70">
+                        <p class="text-base font-bold text-slate-800">${allTasks.length}</p>
+                        <p class="text-[11px] text-slate-500">Tổng đầu việc</p>
+                    </div>
+                    <div class="bg-white p-2.5 rounded-xl border border-slate-200/70">
+                        <p class="text-base font-bold text-slate-600">${todoTasks.length}</p>
+                        <p class="text-[11px] text-slate-500">Cần làm</p>
+                    </div>
+                    <div class="bg-white p-2.5 rounded-xl border border-amber-200/80">
+                        <p class="text-base font-bold text-amber-600">${inProgressTasks.length}</p>
+                        <p class="text-[11px] text-amber-700">Đang thực hiện</p>
+                    </div>
+                    <div class="bg-white p-2.5 rounded-xl border border-emerald-200/80">
+                        <p class="text-base font-bold text-emerald-600">${doneTasks.length}</p>
+                        <p class="text-[11px] text-emerald-700">Hoàn thành</p>
+                    </div>
+                </div>
+
+                <div class="text-[11px] text-slate-500 flex items-center justify-between pt-1">
+                    <span>Quá hạn chưa xong: <strong class="text-rose-600">${overdueTasks.length}</strong> việc</span>
+                    <span>Tệp bản vẽ dự án: <strong>${(project.files || []).length}</strong> tệp</span>
+                </div>
+            `;
+        }
+
+        function exportSingleProjectCSV() {
+            const projectId = document.getElementById('report-project-select').value;
+            const bundle = getProjectReportBundle(projectId);
+            if (!bundle) return;
+
+            const { project, manager, todoTasks, inProgressTasks, doneTasks, avgProgress } = bundle;
+            const orderedGroups = [
+                { label: '1. CẦN LÀM', tasks: todoTasks },
+                { label: '2. ĐANG THỰC HIỆN', tasks: inProgressTasks },
+                { label: '3. HOÀN THÀNH', tasks: doneTasks }
+            ];
+
+            const lines = [
+                ['BÁO CÁO CHI TIẾT TIẾN ĐỘ DỰ ÁN'],
+                ['Tên dự án', `"${project.name.replace(/"/g, '""')}"`],
+                ['Quản lý dự án (PM)', `"${manager.name.replace(/"/g, '""')}"`],
+                ['Trạng thái dự án', project.status],
+                ['Thời gian thực hiện', `${formatDateVN(project.startDate)} - ${formatDateVN(project.endDate)}`],
+                ['Tiến độ tổng thể', `${avgProgress}%`],
+                ['Thống kê nhanh', `Cần làm: ${todoTasks.length} | Đang thực hiện: ${inProgressTasks.length} | Hoàn thành: ${doneTasks.length}`],
+                ['Ngày xuất báo cáo', new Date().toLocaleString('vi-VN')],
+                [],
+                ['Nhóm trạng thái', 'STT', 'Tên công việc', 'Người thực hiện', 'Mức ưu tiên', 'Hạn chót', 'Tiến độ (%)', 'Số ảnh nghiệm thu', 'Mô tả & Ghi chú']
+            ];
+
+            orderedGroups.forEach(group => {
+                if (group.tasks.length === 0) {
+                    lines.push([group.label, '-', 'Không có công việc nào trong nhóm này', '', '', '', '', '', '']);
+                } else {
+                    group.tasks.forEach((t, index) => {
+                        const emp = getEmployee(t.assigneeId);
+                        const photosCount = Array.isArray(t.photos) ? t.photos.length : 0;
+                        const lastComment = (t.comments && t.comments.length) ? ` | Ghi chú cuối: ${t.comments[t.comments.length - 1].text}` : '';
+                        const descText = `${t.description || ''}${lastComment}`.trim();
+                        lines.push([
+                            group.label,
+                            index + 1,
+                            `"${(t.title || '').replace(/"/g, '""')}"`,
+                            `"${emp.name.replace(/"/g, '""')}"`,
+                            t.priority,
+                            formatDateVN(t.deadline),
+                            `${t.progress}%`,
+                            photosCount,
+                            `"${descText.replace(/"/g, '""')}"`
+                        ]);
+                    });
+                }
+            });
+
+            const csvContent = '\uFEFF' + lines.map(r => r.join(',')).join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `BaoCao_DuAn_${sanitizeFileName(project.name)}_${localDate(0)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast(`Đã xuất file Excel (CSV) cho dự án "${project.name}"!`);
+        }
+
+        function exportSingleProjectHTML() {
+            const projectId = document.getElementById('report-project-select').value;
+            const bundle = getProjectReportBundle(projectId);
+            if (!bundle) return;
+
+            const { project, manager, allTasks, todoTasks, inProgressTasks, doneTasks, overdueTasks, avgProgress } = bundle;
+            const exportTime = new Date().toLocaleString('vi-VN');
+
+            const buildSectionHTML = (title, badgeColor, tasks) => {
+                const rows = tasks.length === 0
+                    ? `<tr><td colspan="7" style="padding:14px;text-align:center;color:#64748b;font-style:italic;">Không có hạng mục công việc nào trong nhóm này.</td></tr>`
+                    : tasks.map((t, i) => {
+                        const emp = getEmployee(t.assigneeId);
+                        const overdue = isOverdue(t);
+                        const photos = Array.isArray(t.photos) ? t.photos : [];
+                        const photoLinks = photos.length > 0
+                            ? photos.map((ph, idx) => `<a href="${escapeHTML(ph.url)}" target="_blank" style="color:#2563eb;text-decoration:underline;margin-right:6px;">Ảnh ${idx + 1}</a>`).join('')
+                            : '<span style="color:#94a3b8;">-</span>';
+                        return `
+                            <tr>
+                                <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:center;">${i + 1}</td>
+                                <td style="padding:10px;border-bottom:1px solid #e2e8f0;">
+                                    <div style="font-weight:600;color:#0f172a;">${escapeHTML(t.title)}</div>
+                                    ${t.description ? `<div style="font-size:12px;color:#475569;margin-top:3px;">${escapeHTML(t.description)}</div>` : ''}
+                                </td>
+                                <td style="padding:10px;border-bottom:1px solid #e2e8f0;">${escapeHTML(emp.name)}</td>
+                                <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:center;">${escapeHTML(t.priority)}</td>
+                                <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:center;color:${overdue ? '#dc2626' : '#334155'};font-weight:${overdue ? '700' : '400'};">${formatDateVN(t.deadline)}</td>
+                                <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:center;font-weight:600;">${t.progress}%</td>
+                                <td style="padding:10px;border-bottom:1px solid #e2e8f0;font-size:12px;">${photoLinks}</td>
+                            </tr>
+                        `;
+                    }).join('');
+
+                return `
+                    <div style="margin-top:24px;">
+                        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:${badgeColor};border-radius:10px 10px 0 0;border:1px solid #cbd5e1;border-bottom:none;">
+                            <h2 style="margin:0;font-size:15px;color:#0f172a;">${title}</h2>
+                            <span style="font-size:13px;font-weight:700;color:#0f172a;">${tasks.length} công việc</span>
+                        </div>
+                        <table style="width:100%;border-collapse:collapse;border:1px solid #cbd5e1;font-size:13px;background:#fff;">
+                            <thead>
+                                <tr style="background:#f8fafc;color:#475569;font-size:11px;text-transform:uppercase;">
+                                    <th style="padding:9px;border-bottom:1px solid #cbd5e1;width:44px;">STT</th>
+                                    <th style="padding:9px;border-bottom:1px solid #cbd5e1;text-align:left;">Hạng mục công việc</th>
+                                    <th style="padding:9px;border-bottom:1px solid #cbd5e1;text-align:left;width:150px;">Nhân sự</th>
+                                    <th style="padding:9px;border-bottom:1px solid #cbd5e1;width:90px;">Ưu tiên</th>
+                                    <th style="padding:9px;border-bottom:1px solid #cbd5e1;width:100px;">Hạn chót</th>
+                                    <th style="padding:9px;border-bottom:1px solid #cbd5e1;width:75px;">Tiến độ</th>
+                                    <th style="padding:9px;border-bottom:1px solid #cbd5e1;text-align:left;width:130px;">Hình ảnh</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rows}</tbody>
+                        </table>
+                    </div>
+                `;
+            };
+
+            const reportHtml = `<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<title>Báo cáo Dự án - ${escapeHTML(project.name)}</title>
+<style>
+  body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; background: #f1f5f9; margin: 0; padding: 24px; }
+  .sheet { max-width: 980px; margin: 0 auto; background: #ffffff; padding: 32px; border-radius: 16px; box-shadow: 0 4px 20px rgba(15,23,42,0.08); }
+  .print-bar { max-width: 980px; margin: 0 auto 14px auto; display: flex; justify-content: flex-end; gap: 10px; }
+  .btn-print { background: #2563eb; color: #fff; border: none; padding: 10px 18px; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 13px; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .sheet { box-shadow: none; padding: 0; }
+    .print-bar { display: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="print-bar">
+    <button class="btn-print" onclick="window.print()">In / Lưu thành PDF</button>
+  </div>
+  <div class="sheet">
+    <div style="border-bottom:2px solid #2563eb;padding-bottom:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;">
+      <div>
+        <div style="font-size:12px;font-weight:700;color:#2563eb;text-transform:uppercase;letter-spacing:0.05em;">BÁO CÁO CHI TIẾT TIẾN ĐỘ DỰ ÁN</div>
+        <h1 style="margin:6px 0 6px 0;font-size:22px;color:#0f172a;">${escapeHTML(project.name)}</h1>
+        <div style="font-size:13px;color:#475569;">Quản lý dự án (PM): <strong>${escapeHTML(manager.name)}</strong> • Trạng thái: <strong>${escapeHTML(project.status)}</strong></div>
+        <div style="font-size:13px;color:#475569;margin-top:2px;">Thời gian: ${formatDateVN(project.startDate)} → ${formatDateVN(project.endDate)}</div>
+      </div>
+      <div style="text-align:right;font-size:12px;color:#64748b;">
+        <div>Ngày xuất: <strong>${escapeHTML(exportTime)}</strong></div>
+        <div style="margin-top:6px;font-size:20px;font-weight:800;color:#2563eb;">${avgProgress}%</div>
+        <div>Tiến độ tổng thể</div>
+      </div>
+    </div>
+
+    ${project.description ? `<p style="margin:14px 0 0 0;padding:12px 14px;background:#f8fafc;border-left:4px solid #2563eb;border-radius:8px;font-size:13px;color:#334155;">${escapeHTML(project.description)}</p>` : ''}
+
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:18px;">
+      <div style="padding:14px;border:1px solid #e2e8f0;border-radius:12px;text-align:center;">
+        <div style="font-size:22px;font-weight:800;color:#0f172a;">${allTasks.length}</div>
+        <div style="font-size:12px;color:#64748b;">Tổng đầu việc</div>
+      </div>
+      <div style="padding:14px;border:1px solid #e2e8f0;border-radius:12px;text-align:center;background:#f8fafc;">
+        <div style="font-size:22px;font-weight:800;color:#475569;">${todoTasks.length}</div>
+        <div style="font-size:12px;color:#64748b;">Cần làm</div>
+      </div>
+      <div style="padding:14px;border:1px solid #fde68a;border-radius:12px;text-align:center;background:#fffbeb;">
+        <div style="font-size:22px;font-weight:800;color:#d97706;">${inProgressTasks.length}</div>
+        <div style="font-size:12px;color:#b45309;">Đang thực hiện</div>
+      </div>
+      <div style="padding:14px;border:1px solid #a7f3d0;border-radius:12px;text-align:center;background:#ecfdf5;">
+        <div style="font-size:22px;font-weight:800;color:#059669;">${doneTasks.length}</div>
+        <div style="font-size:12px;color:#047857;">Hoàn thành</div>
+      </div>
+    </div>
+
+    ${overdueTasks.length > 0 ? `<div style="margin-top:12px;font-size:12px;color:#dc2626;font-weight:600;">* Lưu ý: Dự án hiện có ${overdueTasks.length} công việc quá hạn chưa hoàn thành.</div>` : ''}
+
+    ${buildSectionHTML('I. DANH SÁCH CÔNG VIỆC CẦN LÀM', '#f1f5f9', todoTasks)}
+    ${buildSectionHTML('II. DANH SÁCH CÔNG VIỆC ĐANG THỰC HIỆN', '#fef3c7', inProgressTasks)}
+    ${buildSectionHTML('III. DANH SÁCH CÔNG VIỆC ĐÃ HOÀN THÀNH', '#d1fae5', doneTasks)}
+  </div>
+</body>
+</html>`;
+
+            const blob = new Blob([reportHtml], { type: 'text/html;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `BaoCao_ChiTiet_${sanitizeFileName(project.name)}_${localDate(0)}.html`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast(`Đã xuất báo cáo chi tiết dự án "${project.name}"!`);
+        }
+
         function escapeHTML(str) {
             return String(str ?? '')
                 .replace(/&/g, '&amp;')
@@ -2876,6 +3199,7 @@
             openTaskModal, saveTask, deleteTask, updateProgressLabel, handleTaskStatusChange, triggerTaskPhotoInput, addPendingTaskPhotos, removeTaskPhoto, addTaskComment,
             openEmployeeModal, saveEmployee, deleteEmployee,
             exportJSON, importJSON, exportCSV, manualSyncSheet,
+            openProjectReportModal, renderProjectReportPreview, exportSingleProjectCSV, exportSingleProjectHTML,
             openLogoModal, handleLogoUpload, resetBrandLogo
         });
 
