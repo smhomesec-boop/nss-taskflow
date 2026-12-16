@@ -717,7 +717,7 @@
                         <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
                         <span>Tải file Excel (CSV)</span>
                     </button>
-                    <button type="button" onclick="exportSingleProjectHTML()" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs transition-colors">
+                    <button id="btn-export-project-html" type="button" onclick="exportSingleProjectHTML()" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs transition-colors">
                         <i data-lucide="file-text" class="w-4 h-4"></i>
                         <span>Tải Báo cáo Chi tiết (HTML / PDF)</span>
                     </button>
@@ -746,11 +746,90 @@
         const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwFy3JhYs5Rb971P_d6Pl6pvZwVwbdxl2HNwB6CQN20ne6T2fEppbHdEosEq7Wl70w4HQ/exec';
         const APPS_SCRIPT_TOKEN = '24102023';
 
-        function buildAppsScriptGetUrl() {
+        function buildAppsScriptGetUrl(extraParams = {}) {
             if (!APPS_SCRIPT_URL) return '';
-            if (!APPS_SCRIPT_TOKEN) return APPS_SCRIPT_URL;
+            const params = new URLSearchParams();
+            if (APPS_SCRIPT_TOKEN) params.set('token', APPS_SCRIPT_TOKEN);
+            Object.entries(extraParams).forEach(([k, v]) => {
+                if (v !== undefined && v !== null && v !== '') params.set(k, String(v));
+            });
+            const qs = params.toString();
+            if (!qs) return APPS_SCRIPT_URL;
             const sep = APPS_SCRIPT_URL.includes('?') ? '&' : '?';
-            return `${APPS_SCRIPT_URL}${sep}token=${encodeURIComponent(APPS_SCRIPT_TOKEN)}`;
+            return `${APPS_SCRIPT_URL}${sep}${qs}`;
+        }
+
+        // ==========================================
+        // BỘ NHỚ ĐỆM & TẢI ẢNH NỘI BỘ TỪ GOOGLE DRIVE QUA TOKEN
+        // ==========================================
+        const driveImageCache = new Map();
+        const driveImagePending = new Map();
+
+        function extractDriveFileId(fileObj) {
+            if (!fileObj) return '';
+            if (fileObj.driveId) return String(fileObj.driveId).trim();
+            const rawUrl = String(fileObj.url || '');
+            const m = rawUrl.match(/\/d\/([a-zA-Z0-9_-]+)/) || rawUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+            return m ? m[1] : '';
+        }
+
+        async function fetchDriveImageDataUrl(fileId) {
+            if (!fileId) return '';
+            if (driveImageCache.has(fileId)) return driveImageCache.get(fileId);
+            if (driveImagePending.has(fileId)) return driveImagePending.get(fileId);
+            if (!useAppsScript || !APPS_SCRIPT_URL) return '';
+
+            const promise = (async () => {
+                try {
+                    const url = buildAppsScriptGetUrl({ action: 'getFileData', fileId });
+                    const resp = await fetch(url, { method: 'GET' });
+                    const json = await resp.json();
+                    if (json && json.ok && json.dataUrl) {
+                        driveImageCache.set(fileId, json.dataUrl);
+                        return json.dataUrl;
+                    }
+                } catch (err) {
+                    console.warn('Không tải được ảnh nội bộ từ Drive:', fileId, err);
+                } finally {
+                    driveImagePending.delete(fileId);
+                }
+                return '';
+            })();
+
+            driveImagePending.set(fileId, promise);
+            return promise;
+        }
+
+        function getInitialImageSrc(fileObj) {
+            if (!fileObj) return '';
+            const rawUrl = String(fileObj.url || '');
+            if (rawUrl.startsWith('data:') || rawUrl.startsWith('blob:')) return rawUrl;
+            const driveId = extractDriveFileId(fileObj);
+            if (driveId && driveImageCache.has(driveId)) {
+                return driveImageCache.get(driveId);
+            }
+            if (driveId) {
+                return `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveId)}&sz=w600`;
+            }
+            return rawUrl;
+        }
+
+        function hydratePrivateDriveImages(rootEl = document) {
+            if (!useAppsScript || !APPS_SCRIPT_URL) return;
+            const imgs = rootEl.querySelectorAll('img[data-drive-id]');
+            imgs.forEach(async (img) => {
+                const driveId = img.getAttribute('data-drive-id');
+                if (!driveId) return;
+                if (driveImageCache.has(driveId)) {
+                    const cached = driveImageCache.get(driveId);
+                    if (img.src !== cached) img.src = cached;
+                    return;
+                }
+                const dataUrl = await fetchDriveImageDataUrl(driveId);
+                if (dataUrl && img.isConnected) {
+                    img.src = dataUrl;
+                }
+            });
         }
 
         // ==========================================
@@ -1197,14 +1276,14 @@
 
         function compressImageIfNeeded(file) {
             return new Promise((resolve) => {
-                if (!file.type.startsWith('image/') || file.type === 'image/gif' || file.size <= 3 * 1024 * 1024) {
+                if (!file.type.startsWith('image/') || file.type === 'image/gif' || file.size <= 1.2 * 1024 * 1024) {
                     return resolve(file);
                 }
                 const img = new Image();
                 const url = URL.createObjectURL(file);
                 img.onload = () => {
                     URL.revokeObjectURL(url);
-                    const maxDim = 2000;
+                    const maxDim = 1600;
                     let { width, height } = img;
                     if (width > maxDim || height > maxDim) {
                         if (width > height) { height = Math.round(height * maxDim / width); width = maxDim; }
@@ -1221,7 +1300,7 @@
                         } else {
                             resolve(file);
                         }
-                    }, 'image/jpeg', 0.86);
+                    }, 'image/jpeg', 0.82);
                 };
                 img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
                 img.src = url;
@@ -1253,6 +1332,9 @@
                     const json = await resp.json();
                     if (!json || !json.ok) {
                         throw new Error((json && json.error) || `Lỗi tải lên Google Drive: ${file.name}`);
+                    }
+                    if ((file.type || '').startsWith('image/') && json.id) {
+                        driveImageCache.set(json.id, dataUrl);
                     }
                     uploaded.push({
                         name: file.name,
@@ -1307,6 +1389,9 @@
                     const json = await resp.json();
                     if (!json || !json.ok) {
                         throw new Error((json && json.error) || `Lỗi tải ảnh lên Google Drive: ${file.name}`);
+                    }
+                    if (json.id) {
+                        driveImageCache.set(json.id, dataUrl);
                     }
                     uploaded.push({
                         name: file.name,
@@ -1785,11 +1870,15 @@
                         </div>
                         ${imgFiles.length > 0 ? `
                             <div class="grid grid-cols-3 gap-1.5">
-                                ${imgFiles.slice(0, 3).map(f => `
-                                    <a href="${escapeHTML(f.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHTML(f.name)}" class="block aspect-video rounded-lg overflow-hidden border border-slate-200/80 bg-slate-50 hover:opacity-90 transition-opacity">
-                                        <img src="${escapeHTML(f.url)}" alt="${escapeHTML(f.name)}" class="w-full h-full object-cover" />
+                                ${imgFiles.slice(0, 3).map(f => {
+                                    const dId = extractDriveFileId(f);
+                                    const initSrc = getInitialImageSrc(f);
+                                    return `
+                                    <a href="${escapeHTML(f.url || initSrc)}" target="_blank" rel="noopener noreferrer" title="${escapeHTML(f.name)}" class="block aspect-video rounded-lg overflow-hidden border border-slate-200/80 bg-slate-50 hover:opacity-90 transition-opacity">
+                                        <img src="${escapeHTML(initSrc)}" ${dId ? `data-drive-id="${escapeHTML(dId)}"` : ''} alt="${escapeHTML(f.name)}" class="w-full h-full object-cover" />
                                     </a>
-                                `).join('')}
+                                `;
+                                }).join('')}
                             </div>
                         ` : ''}
                         ${docFiles.length > 0 ? `
@@ -1926,11 +2015,15 @@
                 const photoPreviewHtml = taskPhotos.length > 0 ? `
                     <div class="mb-3">
                         <div class="grid ${taskPhotos.length === 1 ? 'grid-cols-1' : 'grid-cols-2'} gap-1.5">
-                            ${taskPhotos.slice(0, 2).map(ph => `
+                            ${taskPhotos.slice(0, 2).map(ph => {
+                                const dId = extractDriveFileId(ph);
+                                const initSrc = getInitialImageSrc(ph);
+                                return `
                                 <div class="relative aspect-video rounded-lg overflow-hidden border border-slate-200/80 bg-slate-100">
-                                    <img src="${escapeHTML(ph.url)}" alt="${escapeHTML(ph.name || 'Ảnh nghiệm thu')}" class="w-full h-full object-cover" />
+                                    <img src="${escapeHTML(initSrc)}" ${dId ? `data-drive-id="${escapeHTML(dId)}"` : ''} alt="${escapeHTML(ph.name || 'Ảnh nghiệm thu')}" class="w-full h-full object-cover" />
                                 </div>
-                            `).join('')}
+                            `;
+                            }).join('')}
                         </div>
                         <div class="mt-1 flex items-center gap-1 text-[11px] font-medium text-emerald-700">
                             <i data-lucide="camera" class="w-3 h-3"></i>
@@ -2417,7 +2510,9 @@
             const items = [
                 ...existingTaskPhotos.map((p, idx) => ({
                     name: p.name || `Ảnh ${idx + 1}`,
-                    url: p.url,
+                    url: getInitialImageSrc(p),
+                    fullUrl: p.url || getInitialImageSrc(p),
+                    driveId: extractDriveFileId(p),
                     uploadedAt: p.uploadedAt || '',
                     kind: 'existing',
                     idx
@@ -2425,6 +2520,8 @@
                 ...pendingTaskPhotos.map((p, idx) => ({
                     name: p.file.name,
                     url: p.previewUrl,
+                    fullUrl: p.previewUrl,
+                    driveId: '',
                     uploadedAt: 'Chờ lưu',
                     kind: 'pending',
                     idx
@@ -2438,8 +2535,8 @@
 
             grid.innerHTML = items.map(item => `
                 <div class="relative group rounded-xl overflow-hidden border border-slate-200 bg-white shadow-2xs">
-                    <a href="${escapeHTML(item.url)}" target="_blank" rel="noopener noreferrer" class="block aspect-video bg-slate-100 overflow-hidden">
-                        <img src="${escapeHTML(item.url)}" alt="${escapeHTML(item.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" />
+                    <a href="${escapeHTML(item.fullUrl)}" target="_blank" rel="noopener noreferrer" class="block aspect-video bg-slate-100 overflow-hidden">
+                        <img src="${escapeHTML(item.url)}" ${item.driveId ? `data-drive-id="${escapeHTML(item.driveId)}"` : ''} alt="${escapeHTML(item.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" />
                     </a>
                     <div class="p-1.5 flex items-center justify-between gap-1 bg-white">
                         <span class="text-[10px] text-slate-600 truncate" title="${escapeHTML(item.name)}">${escapeHTML(item.name)}</span>
@@ -2451,6 +2548,7 @@
                 </div>
             `).join('');
             lucide.createIcons();
+            hydratePrivateDriveImages(grid);
         }
 
         function addPendingTaskPhotos(input) {
@@ -2964,85 +3062,121 @@
             showToast(`Đã xuất file Excel (CSV) cho dự án "${project.name}"!`);
         }
 
-        function exportSingleProjectHTML() {
+        async function exportSingleProjectHTML() {
             const projectId = document.getElementById('report-project-select').value;
             const bundle = getProjectReportBundle(projectId);
             if (!bundle) return;
 
             const { project, manager, allTasks, todoTasks, inProgressTasks, doneTasks, overdueTasks, avgProgress } = bundle;
             const exportTime = new Date().toLocaleString('vi-VN');
+            const btn = document.getElementById('btn-export-project-html');
+            const origHtml = btn ? btn.innerHTML : '';
 
-            const resolveReportPhotoSrc = (ph) => {
-                if (!ph) return '';
-                if (ph.driveId) {
-                    return `https://drive.google.com/thumbnail?id=${encodeURIComponent(ph.driveId)}&sz=w600`;
+            // Nạp sẵn toàn bộ ảnh từ Drive qua token nội bộ để nhúng thẳng vào file báo cáo (xem được trên mọi PC & khi in PDF)
+            const allPhotosToResolve = [];
+            allTasks.forEach(t => {
+                (Array.isArray(t.photos) ? t.photos : []).forEach(ph => allPhotosToResolve.push(ph));
+            });
+            const projImgFiles = (Array.isArray(project.files) ? project.files : []).filter(f => (f.type || '').startsWith('image/'));
+            projImgFiles.forEach(f => allPhotosToResolve.push(f));
+
+            const uniqueDriveIds = [...new Set(allPhotosToResolve.map(extractDriveFileId).filter(Boolean))];
+            if (uniqueDriveIds.length > 0 && useAppsScript && APPS_SCRIPT_URL) {
+                if (btn) {
+                    btn.disabled = true;
+                    btn.textContent = `Đang nhúng ${uniqueDriveIds.length} ảnh vào báo cáo...`;
                 }
-                const rawUrl = String(ph.url || '');
-                const match = rawUrl.match(/\/d\/([a-zA-Z0-9_-]+)/) || rawUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-                if (match && match[1]) {
-                    return `https://drive.google.com/thumbnail?id=${encodeURIComponent(match[1])}&sz=w600`;
-                }
-                return rawUrl;
-            };
+                await Promise.all(uniqueDriveIds.map(id => fetchDriveImageDataUrl(id)));
+            }
 
-            const buildSectionHTML = (title, badgeColor, tasks) => {
-                const rows = tasks.length === 0
-                    ? `<tr><td colspan="7" style="padding:14px;text-align:center;color:#64748b;font-style:italic;">Không có hạng mục công việc nào trong nhóm này.</td></tr>`
-                    : tasks.map((t, i) => {
-                        const emp = getEmployee(t.assigneeId);
-                        const overdue = isOverdue(t);
-                        const photos = Array.isArray(t.photos) ? t.photos : [];
-                        const photoLinks = photos.length > 0
-                            ? `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">` + photos.map((ph, idx) => {
-                                const thumbSrc = resolveReportPhotoSrc(ph);
-                                const fullHref = ph.url || thumbSrc;
-                                return `<a href="${escapeHTML(fullHref)}" target="_blank" rel="noopener noreferrer" title="${escapeHTML(ph.name || `Ảnh ${idx + 1}`)}" style="display:inline-block;text-decoration:none;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden;background:#f8fafc;">
-                                    <img src="${escapeHTML(thumbSrc)}" alt="${escapeHTML(ph.name || `Ảnh ${idx + 1}`)}" style="width:76px;height:54px;object-fit:cover;display:block;" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';" />
-                                    <span style="display:none;padding:4px 8px;font-size:11px;color:#2563eb;">Ảnh ${idx + 1}</span>
-                                </a>`;
-                            }).join('') + `</div>`
-                            : '<span style="color:#94a3b8;">-</span>';
-                        return `
-                            <tr>
-                                <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:center;vertical-align:top;">${i + 1}</td>
-                                <td style="padding:10px;border-bottom:1px solid #e2e8f0;vertical-align:top;">
-                                    <div style="font-weight:600;color:#0f172a;">${escapeHTML(t.title)}</div>
-                                    ${t.description ? `<div style="font-size:12px;color:#475569;margin-top:3px;">${escapeHTML(t.description)}</div>` : ''}
-                                </td>
-                                <td style="padding:10px;border-bottom:1px solid #e2e8f0;vertical-align:top;">${escapeHTML(emp.name)}</td>
-                                <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:center;vertical-align:top;">${escapeHTML(t.priority)}</td>
-                                <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:center;vertical-align:top;color:${overdue ? '#dc2626' : '#334155'};font-weight:${overdue ? '700' : '400'};">${formatDateVN(t.deadline)}</td>
-                                <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:center;vertical-align:top;font-weight:600;">${t.progress}%</td>
-                                <td style="padding:10px;border-bottom:1px solid #e2e8f0;vertical-align:top;font-size:12px;">${photoLinks}</td>
-                            </tr>
-                        `;
-                    }).join('');
+            try {
+                const resolveEmbeddedPhotoSrc = (ph) => {
+                    if (!ph) return '';
+                    const rawUrl = String(ph.url || '');
+                    if (rawUrl.startsWith('data:')) return rawUrl;
+                    const dId = extractDriveFileId(ph);
+                    if (dId && driveImageCache.has(dId)) {
+                        return driveImageCache.get(dId);
+                    }
+                    if (dId) {
+                        return `https://drive.google.com/thumbnail?id=${encodeURIComponent(dId)}&sz=w600`;
+                    }
+                    return rawUrl;
+                };
 
-                return `
-                    <div style="margin-top:24px;">
-                        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:${badgeColor};border-radius:10px 10px 0 0;border:1px solid #cbd5e1;border-bottom:none;">
-                            <h2 style="margin:0;font-size:15px;color:#0f172a;">${title}</h2>
-                            <span style="font-size:13px;font-weight:700;color:#0f172a;">${tasks.length} công việc</span>
-                        </div>
-                        <table style="width:100%;border-collapse:collapse;border:1px solid #cbd5e1;font-size:13px;background:#fff;">
-                            <thead>
-                                <tr style="background:#f8fafc;color:#475569;font-size:11px;text-transform:uppercase;">
-                                    <th style="padding:9px;border-bottom:1px solid #cbd5e1;width:44px;">STT</th>
-                                    <th style="padding:9px;border-bottom:1px solid #cbd5e1;text-align:left;">Hạng mục công việc</th>
-                                    <th style="padding:9px;border-bottom:1px solid #cbd5e1;text-align:left;width:140px;">Nhân sự</th>
-                                    <th style="padding:9px;border-bottom:1px solid #cbd5e1;width:85px;">Ưu tiên</th>
-                                    <th style="padding:9px;border-bottom:1px solid #cbd5e1;width:95px;">Hạn chót</th>
-                                    <th style="padding:9px;border-bottom:1px solid #cbd5e1;width:70px;">Tiến độ</th>
-                                    <th style="padding:9px;border-bottom:1px solid #cbd5e1;text-align:left;width:185px;">Hình ảnh</th>
+                const buildSectionHTML = (title, badgeColor, tasks) => {
+                    const rows = tasks.length === 0
+                        ? `<tr><td colspan="7" style="padding:14px;text-align:center;color:#64748b;font-style:italic;">Không có hạng mục công việc nào trong nhóm này.</td></tr>`
+                        : tasks.map((t, i) => {
+                            const emp = getEmployee(t.assigneeId);
+                            const overdue = isOverdue(t);
+                            const photos = Array.isArray(t.photos) ? t.photos : [];
+                            const photoLinks = photos.length > 0
+                                ? `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">` + photos.map((ph, idx) => {
+                                    const imgSrc = resolveEmbeddedPhotoSrc(ph);
+                                    const fullHref = ph.url || imgSrc;
+                                    return `<a href="${escapeHTML(fullHref)}" target="_blank" rel="noopener noreferrer" title="${escapeHTML(ph.name || `Ảnh ${idx + 1}`)}" style="display:inline-block;text-decoration:none;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden;background:#f8fafc;">
+                                        <img src="${escapeHTML(imgSrc)}" alt="${escapeHTML(ph.name || `Ảnh ${idx + 1}`)}" style="width:84px;height:60px;object-fit:cover;display:block;" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';" />
+                                        <span style="display:none;padding:4px 8px;font-size:11px;color:#2563eb;">Ảnh ${idx + 1}</span>
+                                    </a>`;
+                                }).join('') + `</div>`
+                                : '<span style="color:#94a3b8;">-</span>';
+                            return `
+                                <tr>
+                                    <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:center;vertical-align:top;">${i + 1}</td>
+                                    <td style="padding:10px;border-bottom:1px solid #e2e8f0;vertical-align:top;">
+                                        <div style="font-weight:600;color:#0f172a;">${escapeHTML(t.title)}</div>
+                                        ${t.description ? `<div style="font-size:12px;color:#475569;margin-top:3px;">${escapeHTML(t.description)}</div>` : ''}
+                                    </td>
+                                    <td style="padding:10px;border-bottom:1px solid #e2e8f0;vertical-align:top;">${escapeHTML(emp.name)}</td>
+                                    <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:center;vertical-align:top;">${escapeHTML(t.priority)}</td>
+                                    <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:center;vertical-align:top;color:${overdue ? '#dc2626' : '#334155'};font-weight:${overdue ? '700' : '400'};">${formatDateVN(t.deadline)}</td>
+                                    <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:center;vertical-align:top;font-weight:600;">${t.progress}%</td>
+                                    <td style="padding:10px;border-bottom:1px solid #e2e8f0;vertical-align:top;font-size:12px;">${photoLinks}</td>
                                 </tr>
-                            </thead>
-                            <tbody>${rows}</tbody>
-                        </table>
-                    </div>
-                `;
-            };
+                            `;
+                        }).join('');
 
-            const reportHtml = `<!DOCTYPE html>
+                    return `
+                        <div style="margin-top:24px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:${badgeColor};border-radius:10px 10px 0 0;border:1px solid #cbd5e1;border-bottom:none;">
+                                <h2 style="margin:0;font-size:15px;color:#0f172a;">${title}</h2>
+                                <span style="font-size:13px;font-weight:700;color:#0f172a;">${tasks.length} công việc</span>
+                            </div>
+                            <table style="width:100%;border-collapse:collapse;border:1px solid #cbd5e1;font-size:13px;background:#fff;">
+                                <thead>
+                                    <tr style="background:#f8fafc;color:#475569;font-size:11px;text-transform:uppercase;">
+                                        <th style="padding:9px;border-bottom:1px solid #cbd5e1;width:44px;">STT</th>
+                                        <th style="padding:9px;border-bottom:1px solid #cbd5e1;text-align:left;">Hạng mục công việc</th>
+                                        <th style="padding:9px;border-bottom:1px solid #cbd5e1;text-align:left;width:140px;">Nhân sự</th>
+                                        <th style="padding:9px;border-bottom:1px solid #cbd5e1;width:85px;">Ưu tiên</th>
+                                        <th style="padding:9px;border-bottom:1px solid #cbd5e1;width:95px;">Hạn chót</th>
+                                        <th style="padding:9px;border-bottom:1px solid #cbd5e1;width:70px;">Tiến độ</th>
+                                        <th style="padding:9px;border-bottom:1px solid #cbd5e1;text-align:left;width:195px;">Hình ảnh</th>
+                                    </tr>
+                                </thead>
+                                <tbody>${rows}</tbody>
+                            </table>
+                        </div>
+                    `;
+                };
+
+                const projImagesSection = projImgFiles.length > 0 ? `
+                    <div style="margin-top:20px;padding:14px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;">
+                        <div style="font-size:13px;font-weight:700;color:#0f172a;margin-bottom:10px;">HÌNH ẢNH & MẶT BẰNG DỰ ÁN (${projImgFiles.length} ảnh)</div>
+                        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;">
+                            ${projImgFiles.map((f, idx) => {
+                                const imgSrc = resolveEmbeddedPhotoSrc(f);
+                                return `<a href="${escapeHTML(f.url || imgSrc)}" target="_blank" rel="noopener noreferrer" style="display:block;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;background:#fff;text-decoration:none;">
+                                    <img src="${escapeHTML(imgSrc)}" alt="${escapeHTML(f.name || `Ảnh ${idx + 1}`)}" style="width:100%;height:110px;object-fit:cover;display:block;" />
+                                    <div style="padding:5px 7px;font-size:11px;color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHTML(f.name || `Ảnh ${idx + 1}`)}</div>
+                                </a>`;
+                            }).join('')}
+                        </div>
+                    </div>
+                ` : '';
+
+                const reportHtml = `<!DOCTYPE html>
 <html lang="vi">
 <head>
 <meta charset="UTF-8" />
@@ -3101,6 +3235,7 @@
 
     ${overdueTasks.length > 0 ? `<div style="margin-top:12px;font-size:12px;color:#dc2626;font-weight:600;">* Lưu ý: Dự án hiện có ${overdueTasks.length} công việc quá hạn chưa hoàn thành.</div>` : ''}
 
+    ${projImagesSection}
     ${buildSectionHTML('I. DANH SÁCH CÔNG VIỆC CẦN LÀM', '#f1f5f9', todoTasks)}
     ${buildSectionHTML('II. DANH SÁCH CÔNG VIỆC ĐANG THỰC HIỆN', '#fef3c7', inProgressTasks)}
     ${buildSectionHTML('III. DANH SÁCH CÔNG VIỆC ĐÃ HOÀN THÀNH', '#d1fae5', doneTasks)}
@@ -3108,14 +3243,20 @@
 </body>
 </html>`;
 
-            const blob = new Blob([reportHtml], { type: 'text/html;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `BaoCao_ChiTiet_${sanitizeFileName(project.name)}_${localDate(0)}.html`;
-            a.click();
-            URL.revokeObjectURL(url);
-            showToast(`Đã xuất báo cáo chi tiết dự án "${project.name}"!`);
+                const blob = new Blob([reportHtml], { type: 'text/html;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `BaoCao_ChiTiet_${sanitizeFileName(project.name)}_${localDate(0)}.html`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast(`Đã xuất báo cáo chi tiết dự án "${project.name}"!`);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = origHtml;
+                }
+            }
         }
 
         function escapeHTML(str) {
@@ -3208,6 +3349,7 @@
             renderTasks();
             renderEmployees();
             lucide.createIcons();
+            hydratePrivateDriveImages(document);
         }
 
         // Expose functions for inline HTML event handlers
