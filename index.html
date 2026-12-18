@@ -344,7 +344,7 @@
                     </div>
 
                     <!-- Kanban View -->
-                    <div id="tasks-kanban-container" class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    <div id="tasks-kanban-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
                         <!-- Column: Cần làm -->
                         <div class="bg-slate-100/80 rounded-2xl p-3.5 border border-slate-200/70 flex flex-col">
                             <div class="flex items-center justify-between px-1 mb-3">
@@ -390,7 +390,20 @@
                             <div id="col-done" data-status="Hoàn thành" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="dropTask(event)" class="kanban-col flex-1 space-y-3 rounded-xl transition-colors p-0.5"></div>
                         </div>
                     </div>
-
+                    <!-- Column: Defect (Sửa lỗi) -->
+                    <div class="bg-rose-50/70 rounded-2xl p-3.5 border border-rose-200/70 flex flex-col">
+                        <div class="flex items-center justify-between px-1 mb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                                <h3 class="text-xs font-bold uppercase tracking-wide text-rose-700">Defect (Sửa lỗi)</h3>
+                                <span id="count-defect" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-white text-rose-700 border border-rose-200/70">0</span>
+                    </div>
+                    <button onclick="openTaskModal(null, 'Defect')" title="Thêm mục Defect / Lỗi cần sửa" class="p-1 text-rose-400 hover:text-rose-600 rounded-lg hover:bg-white">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                    </button>
+                    </div>
+                        <div id="col-defect" data-status="Defect" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="dropTask(event)" class="kanban-col flex-1 space-y-3 rounded-xl transition-colors p-0.5"></div>
+                    </div>
                     <!-- List View -->
                     <div id="tasks-list-container" class="hidden bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
                         <div class="overflow-x-auto">
