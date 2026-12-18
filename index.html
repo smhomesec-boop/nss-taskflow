@@ -1598,11 +1598,14 @@
                 'Hoàn thành': 'bg-emerald-50 text-emerald-700',
                 'Đang thực hiện': 'bg-amber-50 text-amber-700',
                 'Cần làm': 'bg-slate-100 text-slate-600',
+                'Defect': 'bg-rose-50 text-rose-700',
                 'Đang triển khai': 'bg-blue-50 text-blue-700',
                 'Lên kế hoạch': 'bg-indigo-50 text-indigo-700',
                 'Tạm dừng': 'bg-rose-50 text-rose-700'
             };
-            return `<span class="text-[11px] font-semibold px-2.5 py-1 rounded-full ${map[status] || 'bg-slate-100 text-slate-600'}">${status}</span>`;
+            const label = status === 'Defect' ? 'Defect (Sửa lỗi)' : status;
+            return `<span class="text-[11px] font-semibold px-2.5 py-1 rounded-full ${map[status] || 'bg-slate-100 text-slate-600'}">${label}</span>`;
+            }
         }
 
         function showToast(msg, type = 'success') {
@@ -2010,13 +2013,14 @@
         function renderTasks() {
             const tasks = getFilteredTasks();
             const cols = {
-                'Cần làm': document.getElementById('col-todo'),
-                'Đang thực hiện': document.getElementById('col-inprogress'),
-                'Hoàn thành': document.getElementById('col-done')
-            };
-            Object.values(cols).forEach(el => el.innerHTML = '');
+                        'Cần làm': document.getElementById('col-todo'),
+                        'Đang thực hiện': document.getElementById('col-inprogress'),
+                        'Hoàn thành': document.getElementById('col-done'),
+                        'Defect': document.getElementById('col-defect')
+                        };
+            Object.values(cols).forEach(el => { if (el) el.innerHTML = ''; });
 
-            const counts = { 'Cần làm': 0, 'Đang thực hiện': 0, 'Hoàn thành': 0 };
+            const counts = { 'Cần làm': 0, 'Đang thực hiện': 0, 'Hoàn thành': 0, 'Defect': 0 };
 
             tasks.forEach(t => {
                 if (!cols[t.status]) return;
@@ -2101,7 +2105,8 @@
             document.getElementById('count-todo').textContent = counts['Cần làm'];
             document.getElementById('count-inprogress').textContent = counts['Đang thực hiện'];
             document.getElementById('count-done').textContent = counts['Hoàn thành'];
-
+            const defectCountEl = document.getElementById('count-defect');
+            if (defectCountEl) defectCountEl.textContent = counts['Defect'];
             // List Table Rendering
             const tbody = document.getElementById('tasks-table-body');
             if (tasks.length === 0) {
