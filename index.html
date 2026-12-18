@@ -389,7 +389,6 @@
                             </div>
                             <div id="col-done" data-status="Hoàn thành" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="dropTask(event)" class="kanban-col flex-1 space-y-3 rounded-xl transition-colors p-0.5"></div>
                         </div>
-                    </div>
                     <!-- Column: Defect (Sửa lỗi) -->
                     <div class="bg-rose-50/70 rounded-2xl p-3.5 border border-rose-200/70 flex flex-col">
                         <div class="flex items-center justify-between px-1 mb-3">
@@ -404,6 +403,7 @@
                     </div>
                         <div id="col-defect" data-status="Defect" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="dropTask(event)" class="kanban-col flex-1 space-y-3 rounded-xl transition-colors p-0.5"></div>
                     </div>
+                    </div><!-- /tasks-kanban-container -->
                     <!-- List View -->
                     <div id="tasks-list-container" class="hidden bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
                         <div class="overflow-x-auto">
@@ -559,6 +559,7 @@
                                 <option value="Cần làm">Cần làm</option>
                                 <option value="Đang thực hiện">Đang thực hiện</option>
                                 <option value="Hoàn thành">Hoàn thành</option>
+                                <option value="Defect">Defect (Sửa lỗi)</option>
                             </select>
                         </div>
                         <div>
@@ -2080,7 +2081,7 @@
                         </div>
                         <div class="mt-1 flex items-center gap-1 text-[11px] font-medium text-emerald-700">
                             <i data-lucide="camera" class="w-3 h-3"></i>
-                            <span>${taskPhotos.length} ảnh nghiệm thu</span>
+                            <span>${taskPhotos.length} ${t.status === 'Defect' ? 'ảnh lỗi / đã sửa' : 'ảnh nghiệm thu'}</span>
                         </div>
                     </div>
                 ` : '';
@@ -2204,7 +2205,7 @@
             if (!task || task.status === newStatus) return;
 
             const existingPhotos = Array.isArray(task.photos) ? task.photos : [];
-            if ((newStatus === 'Đang thực hiện' || newStatus === 'Hoàn thành') && existingPhotos.length === 0) {
+            if ((newStatus === 'Đang thực hiện' || newStatus === 'Hoàn thành' || newStatus === 'Defect') && existingPhotos.length === 0) {
                 openTaskModal(task.id);
                 const statusSelect = document.getElementById('task-status');
                 if (statusSelect) statusSelect.value = newStatus;
@@ -2218,9 +2219,11 @@
                     updateProgressLabel(25);
                 }
                 handleTaskStatusChange();
-                const msg = newStatus === 'Hoàn thành'
-                    ? 'Vui lòng chụp hoặc tải ảnh hoàn thành trước khi chuyển sang Hoàn thành!'
-                    : 'Vui lòng chụp hoặc tải ảnh tiến độ trước khi chuyển sang Đang thực hiện!';
+                const msg = newStatus === 'Defect'
+                    ? 'Vui lòng chụp hoặc tải ảnh lỗi trước khi chuyển sang Defect!'
+                    : newStatus === 'Hoàn thành'
+                        ? 'Vui lòng chụp hoặc tải ảnh hoàn thành trước khi chuyển sang Hoàn thành!'
+                        : 'Vui lòng chụp hoặc tải ảnh tiến độ trước khi chuyển sang Đang thực hiện!';
                 setTaskFormError(msg);
                 showToast(msg, 'error');
                 return;
@@ -2229,6 +2232,7 @@
             let nextProgress = task.progress;
             if (newStatus === 'Hoàn thành') nextProgress = 100;
             else if (newStatus === 'Cần làm') nextProgress = 0;
+            else if (newStatus === 'Defect' && Number(task.progress) === 100) nextProgress = 0;
             else if (newStatus === 'Đang thực hiện' && (task.progress === 0 || task.progress === 100)) nextProgress = 50;
 
             try {
@@ -2499,7 +2503,7 @@
         function updateProgressLabel(val) {
             document.getElementById('task-progress-label').textContent = `${val}%`;
             const statusSelect = document.getElementById('task-status');
-            if (Number(val) === 100 && statusSelect.value !== 'Hoàn thành') {
+            if (Number(val) === 100 && statusSelect.value !== 'Hoàn thành' && statusSelect.value !== 'Defect') {
                 statusSelect.value = 'Hoàn thành';
             } else if (Number(val) > 0 && Number(val) < 100 && statusSelect.value === 'Cần làm') {
                 statusSelect.value = 'Đang thực hiện';
@@ -2508,7 +2512,7 @@
         }
 
         function requiresTaskPhoto(status, isEditing) {
-            return isEditing && (status === 'Đang thực hiện' || status === 'Hoàn thành');
+            return status === 'Defect' || (isEditing && (status === 'Đang thực hiện' || status === 'Hoàn thành'));
         }
 
         function syncTaskPhotoSectionVisibility() {
@@ -2523,7 +2527,10 @@
                 section.classList.remove('hidden');
                 const labelEl = document.getElementById('task-photo-label');
                 const hintEl = document.getElementById('task-photo-hint');
-                if (st === 'Hoàn thành') {
+                if (st === 'Defect') {
+                    if (labelEl) labelEl.textContent = 'Ảnh chụp / Tải ảnh lỗi hoặc ảnh đã sửa *';
+                    if (hintEl) hintEl.textContent = 'Bắt buộc có ít nhất 1 ảnh lỗi (khi phát hiện) hoặc ảnh đã sửa (khi khắc phục xong)';
+                } else if (st === 'Hoàn thành') {
                     if (labelEl) labelEl.textContent = 'Ảnh chụp / Tải ảnh hoàn thành công việc *';
                     if (hintEl) hintEl.textContent = 'Bắt buộc có ít nhất 1 ảnh nghiệm thu hoàn thành công việc';
                 } else {
@@ -2546,6 +2553,9 @@
             } else if (statusSelect.value === 'Đang thực hiện' && Number(progInput.value) === 0) {
                 progInput.value = 25;
                 document.getElementById('task-progress-label').textContent = '25%';
+            } else if (statusSelect.value === 'Defect' && Number(progInput.value) === 100) {
+                progInput.value = 0;
+                document.getElementById('task-progress-label').textContent = '0%';
             }
             syncTaskPhotoSectionVisibility();
         }
@@ -2682,8 +2692,9 @@
                 renderTaskComments(t);
             } else {
                 document.getElementById('task-modal-title').textContent = 'Giao công việc mới';
-                document.getElementById('task-status').value = 'Cần làm';
+                document.getElementById('task-status').value = defaultStatus || 'Cần làm';
                 updateProgressLabel(0);
+                handleTaskStatusChange();
                 document.getElementById('task-deadline').value = localDate(7);
                 const curProj = document.getElementById('filter-task-project').value;
                 if (curProj && curProj !== 'ALL') pSel.value = curProj;
@@ -2784,7 +2795,7 @@
 
             let progress = Number(document.getElementById('task-progress').value);
             let status = document.getElementById('task-status').value;
-            if (progress === 100 && status !== 'Hoàn thành') status = 'Hoàn thành';
+            if (progress === 100 && status !== 'Hoàn thành' && status !== 'Defect') status = 'Hoàn thành';
             else if (status === 'Hoàn thành' && progress < 100) progress = 100;
 
             const existing = id ? appData.tasks.find(t => t.id === id) : null;
@@ -2797,9 +2808,11 @@
                 const isEditing = Boolean(id);
                 const totalPhotosAfterSave = existingTaskPhotos.length + pendingTaskPhotos.length;
                 if (requiresTaskPhoto(status, isEditing) && totalPhotosAfterSave === 0) {
-                    const msg = status === 'Hoàn thành'
-                        ? 'Vui lòng chụp hoặc tải ít nhất 1 ảnh hoàn thành trước khi lưu!'
-                        : 'Vui lòng chụp hoặc tải ít nhất 1 ảnh đang thực hiện trước khi lưu!';
+                    const msg = status === 'Defect'
+                        ? 'Vui lòng chụp hoặc tải ít nhất 1 ảnh lỗi / ảnh đã sửa trước khi lưu Defect!'
+                        : status === 'Hoàn thành'
+                            ? 'Vui lòng chụp hoặc tải ít nhất 1 ảnh hoàn thành trước khi lưu!'
+                            : 'Vui lòng chụp hoặc tải ít nhất 1 ảnh đang thực hiện trước khi lưu!';
                     setTaskFormError(msg);
                     return showToast(msg, 'error');
                 }
